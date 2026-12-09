@@ -1,0 +1,99 @@
+// Generated using `moon info`, DON'T EDIT IT
+package "kobe108/traceveil"
+
+// Values
+pub fn default_options() -> RedactionOptions
+
+pub fn describe_sensitive_key(String) -> FindingKind?
+
+pub fn sanitize_har(String, source_name? : String, options? : RedactionOptions) -> RedactionResult raise
+
+pub fn sanitize_text(String, options? : RedactionOptions) -> String
+
+pub fn sanitize_url(String, options? : RedactionOptions) -> String
+
+pub fn severity_rank(Severity) -> Int
+
+// Errors
+
+// Types and methods
+pub(all) enum BodyPolicy {
+  Redact
+  Drop
+  Keep
+} derive(Eq)
+pub fn BodyPolicy::equal(Self, Self) -> Bool
+pub fn BodyPolicy::not_equal(Self, Self) -> Bool
+pub fn BodyPolicy::output(Self, &Logger) -> Unit
+pub fn BodyPolicy::to_string(Self) -> String
+pub impl Show for BodyPolicy
+
+pub struct Finding {
+  index : Int
+  path : String
+  kind : FindingKind
+  severity : Severity
+  replacement : String
+}
+pub fn Finding::index(Self) -> Int
+pub fn Finding::kind(Self) -> FindingKind
+pub fn Finding::path(Self) -> String
+pub fn Finding::replacement(Self) -> String
+pub fn Finding::severity(Self) -> Severity
+
+pub(all) enum FindingKind {
+  Authorization
+  Cookie
+  ApiKey
+  QuerySecret
+  Email
+  IpAddress
+  BodySecret
+  UrlCredential
+  ServerIdentifier
+} derive(Eq)
+pub fn FindingKind::equal(Self, Self) -> Bool
+pub fn FindingKind::not_equal(Self, Self) -> Bool
+pub fn FindingKind::output(Self, &Logger) -> Unit
+pub fn FindingKind::to_string(Self) -> String
+pub impl Show for FindingKind
+
+pub struct RedactionOptions {
+  body_policy : BodyPolicy
+  redact_emails : Bool
+  redact_ip_addresses : Bool
+  redact_server_ip : Bool
+}
+pub fn RedactionOptions::new(body_policy? : BodyPolicy, redact_emails? : Bool, redact_ip_addresses? : Bool, redact_server_ip? : Bool) -> Self
+
+pub struct RedactionResult {
+  sanitized_json : Json
+  sanitized_har : String
+  report : String
+  findings : Array[Finding]
+  entry_count : Int
+  redaction_count : Int
+}
+pub fn RedactionResult::entry_count(Self) -> Int
+pub fn RedactionResult::findings(Self) -> Array[Finding]
+pub fn RedactionResult::high_finding_count(Self) -> Int
+pub fn RedactionResult::is_clean(Self) -> Bool
+pub fn RedactionResult::redaction_count(Self) -> Int
+pub fn RedactionResult::report(Self) -> String
+pub fn RedactionResult::sanitized_har(Self) -> String
+pub fn RedactionResult::sanitized_json(Self) -> Json
+
+pub(all) enum Severity {
+  High
+  Medium
+  Low
+} derive(Eq)
+pub fn Severity::equal(Self, Self) -> Bool
+pub fn Severity::not_equal(Self, Self) -> Bool
+pub fn Severity::output(Self, &Logger) -> Unit
+pub fn Severity::to_string(Self) -> String
+pub impl Show for Severity
+
+// Type aliases
+
+// Traits

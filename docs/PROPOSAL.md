@@ -1,0 +1,97 @@
+# TraceVeil project proposal
+
+## One-line pitch
+
+TraceVeil turns a sensitive browser HAR trace into a debug artifact that can be reviewed, attached to an issue, or used with AI tools without publishing credentials or personal data.
+
+## Why this problem matters
+
+HAR is a common evidence format for frontend, backend, mobile-web, and performance debugging. The useful evidence and the sensitive evidence are mixed together:
+
+- request paths and timings help diagnose a failure;
+- cookies and authorization values identify the user and grant account access;
+- payloads may contain passwords, email addresses, and internal infrastructure details.
+
+The current workaround is usually manual deletion or a generic search-and-replace script. Both are error-prone, and both can destroy the structure required by HAR viewers.
+
+## Existing Mooncakes landscape
+
+Checked on 2026-12-09:
+
+- `cpypypypy/har-toolkit` is a validated HAR 1.2 parser and performance analysis toolkit.
+- `k5111114s/xb123` provides another HAR parsing and analysis implementation.
+- `sujy123456/lunasieve` and `123123213weqw/moon_scrub` provide generic sensitive-data detection or redaction.
+- Mooncakes also contains mature text diff, JSON, and security-header packages.
+
+TraceVeil does not attempt to replace those packages. Its contribution is the end-to-end HAR privacy workflow:
+
+1. understand HAR structure;
+2. classify sensitive locations with semantic context;
+3. replace values with deterministic markers;
+4. preserve the diagnostic structure;
+5. generate a safe review report.
+
+## Users
+
+- frontend and full-stack developers preparing a bug report
+- support engineers sharing network evidence with engineering
+- QA engineers attaching reproducible network captures
+- open-source maintainers reviewing user-submitted traces
+- developers using AI assistants that should receive the minimum sensitive context
+
+## MVP scope
+
+- Native CLI with `audit` and `redact` commands
+- Header, cookie, query, URL, server-IP, email, IPv4, and JSON-body rules
+- `redact`, `drop`, and `keep` body policies
+- Markdown report suitable for GitHub
+- Reusable MoonBit library API
+- Deterministic example and automated tests
+
+## Non-goals
+
+- claiming formal anonymity
+- replacing an organization's secret-management or DLP system
+- uploading traces to a remote service
+- supporting every proprietary HAR extension in the first release
+- blindly redacting harmless numbers or product version strings
+
+## Milestones
+
+### December: useful v0.1
+
+- Publish the current library and CLI.
+- Validate against synthetic HAR fixtures.
+- Add CI formatting, warning-free checks, and tests.
+- Add real developer documentation and a contribution guide.
+
+### January: configurable v0.2
+
+- Add a user rule file for custom header names, query keys, and body fields.
+- Add allowlists for expected public identifiers.
+- Add JSON output for CI integrations.
+- Add a bounded HTML report renderer.
+
+### Later
+
+- Add HAR bundle selection by page or entry ID.
+- Add redaction verification against a preflight rule set.
+- Add optional HMAC-based pseudonymization with user-provided keys.
+- Package standalone release binaries.
+
+## Acceptance criteria for the December version
+
+- `moon check -d` passes with no warnings.
+- `moon test` passes.
+- A sample HAR containing at least eight categories of sensitive data can be sanitized end to end.
+- The sanitized sample contains none of the original synthetic secrets.
+- The report never repeats the original secret value.
+- The sanitized output remains valid JSON and preserves the HAR entry shape.
+
+## Suggested repository description
+
+> Privacy-aware HAR sanitizer in MoonBit: audit browser traces and replace credentials or personal data with stable markers before sharing.
+
+## Suggested topics
+
+`moonbit`, `har`, `privacy`, `security`, `developer-tools`, `http`, `redaction`

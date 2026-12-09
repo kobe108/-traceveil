@@ -1,0 +1,7 @@
+import {
+  "kobe108/traceveil",
+  "moonbitlang/core/env",
+  "moonbitlang/x/fs",
+}
+
+pkgtype(kind: "executable")

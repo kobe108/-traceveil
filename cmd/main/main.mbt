@@ -1,0 +1,162 @@
+///|
+fn help_text() -> String {
+  "TraceVeil - make browser HAR traces safe to share\n\n" +
+  "Usage:\n" +
+  "  traceveil audit <input.har> [--report <path.md>] [--strict]\n" +
+  "  traceveil redact <input.har> --out <safe.har> [--report <path.md>]\n" +
+  "                          [--body redact|drop|keep]\n" +
+  "  traceveil --help\n" +
+  "  traceveil --version\n\n" +
+  "Body policies:\n" +
+  "  redact  Keep document shape and remove sensitive fields (default)\n" +
+  "  drop    Replace request/response bodies with a redaction marker\n" +
+  "  keep    Keep body text, but still sanitize explicit credential fields\n\n" +
+  "Exit behavior:\n" +
+  "  audit --strict exits with an error when findings are present.\n"
+}
+
+///|
+struct Cli {
+  command : String
+  input : String
+  mut output : String?
+  mut report_path : String?
+  mut body_policy : @traceveil.BodyPolicy
+  mut strict : Bool
+}
+
+///|
+fn parse_body_policy(value : String) -> @traceveil.BodyPolicy raise {
+  match value {
+    "redact" => @traceveil.Redact
+    "drop" => @traceveil.Drop
+    "keep" => @traceveil.Keep
+    _ => fail("Unknown body policy: \{value}")
+  }
+}
+
+///|
+fn parse_cli(args : Array[String]) -> Cli raise {
+  if args.length() < 2 {
+    fail(help_text())
+  }
+  let command = args[0]
+  let input = args[1]
+  let cli = {
+    command,
+    input,
+    output: None,
+    report_path: None,
+    body_policy: @traceveil.Redact,
+    strict: false,
+  }
+  let mut index = 2
+  while index < args.length() {
+    match args[index] {
+      "--out" | "-o" => {
+        if index + 1 >= args.length() {
+          fail("Missing path after \{args[index]}")
+        }
+        cli.output = Some(args[index + 1])
+        index += 2
+      }
+      "--report" => {
+        if index + 1 >= args.length() {
+          fail("Missing path after --report")
+        }
+        cli.report_path = Some(args[index + 1])
+        index += 2
+      }
+      "--body" => {
+        if index + 1 >= args.length() {
+          fail("Missing value after --body")
+        }
+        cli.body_policy = parse_body_policy(args[index + 1])
+        index += 2
+      }
+      "--strict" => {
+        cli.strict = true
+        index += 1
+      }
+      unknown => fail("Unknown option: \{unknown}\n\n\{help_text()}")
+    }
+  }
+  cli
+}
+
+///|
+fn read_input(path : String) -> String {
+  @fs.read_file_to_string(path) catch {
+    _ => abort("Unable to read input HAR: \{path}")
+  }
+}
+
+///|
+fn write_text(path : String, content : String, label : String) -> Unit {
+  @fs.write_string_to_file(path, content) catch {
+    _ => abort("Unable to write \{label}: \{path}")
+  }
+}
+
+///|
+fn process(cli : Cli) -> Unit {
+  let source = read_input(cli.input)
+  let options = @traceveil.RedactionOptions::new(body_policy=cli.body_policy)
+  let result = @traceveil.sanitize_har(source, source_name=cli.input, options~) catch {
+    _ => abort("Input is not valid HAR 1.2 JSON: \{cli.input}")
+  }
+  match cli.command {
+    "audit" => {
+      match cli.report_path {
+        Some(path) => {
+          write_text(path, result.report(), "privacy report")
+          println("TraceVeil report written to \{path}")
+        }
+        None => println(result.report())
+      }
+      println(
+        "Checked \{result.entry_count()} HAR entries; found \{result.redaction_count()} sensitive item(s).",
+      )
+      if cli.strict && result.redaction_count() > 0 {
+        abort("Strict audit failed: redaction is required")
+      }
+    }
+    "redact" => {
+      let output = match cli.output {
+        Some(path) => path
+        None => abort("redact requires --out <safe.har>")
+      }
+      write_text(output, result.sanitized_har(), "sanitized HAR")
+      let report_path = match cli.report_path {
+        Some(path) => path
+        None => output + ".report.md"
+      }
+      write_text(report_path, result.report(), "privacy report")
+      println(
+        "Sanitized \{result.entry_count()} HAR entries; redacted \{result.redaction_count()} sensitive item(s).",
+      )
+      println("HAR: \{output}")
+      println("Report: \{report_path}")
+    }
+    command => abort("Unknown command: \{command}\n\n\{help_text()}")
+  }
+}
+
+///|
+fn main {
+  let all_args = @env.args()
+  if all_args.length() == 2 && (all_args[1] == "--help" || all_args[1] == "-h") {
+    println(help_text())
+    return
+  }
+  if all_args.length() == 2 && all_args[1] == "--version" {
+    println("TraceVeil 0.1.0")
+    return
+  }
+  let args = if all_args.length() > 0 { all_args[1:].to_owned() } else { [] }
+  let cli = parse_cli(args) catch {
+    Failure(message) => abort(message)
+    _ => abort(help_text())
+  }
+  process(cli)
+}

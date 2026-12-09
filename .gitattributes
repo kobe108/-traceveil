@@ -1,0 +1,13 @@
+* text=auto
+
+*.sh       text eol=lf
+*.ps1      text eol=lf
+*.mbt      text eol=lf
+*.mbti     text eol=lf
+*.pkg      text eol=lf
+*.mod      text eol=lf
+*.yml      text eol=lf
+*.yaml     text eol=lf
+*.json     text eol=lf
+*.har      text eol=lf
+*.md       text eol=lf

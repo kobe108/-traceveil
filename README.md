@@ -1,0 +1,172 @@
+# TraceVeil
+
+**Make browser HAR traces safe to share without making them useless.**
+
+TraceVeil is a MoonBit library and native CLI that removes credentials and personal data from HTTP Archive (`.har`) files while preserving request paths, status codes, timings, and other information needed for debugging.
+
+This project is designed for the 2026 MoonBit Hackathon. It focuses on a practical workflow rather than a generic text replacement demo:
+
+1. Audit a HAR file and report where sensitive data appears.
+2. Replace values with stable, category-specific markers.
+3. Keep the sanitized file HAR-shaped so existing inspection tools can still read it.
+4. Produce a Markdown report that is safe to attach to an issue or pull request.
+
+## The problem
+
+HAR files are one of the easiest ways to document browser and API failures, but they can contain:
+
+- `Authorization` and API-key headers
+- session cookies
+- access tokens in query strings
+- passwords and credentials in JSON payloads
+- email addresses, IP addresses, and server identifiers
+
+Blindly deleting the whole trace destroys the timing and request information needed to diagnose the problem. TraceVeil sanitizes the sensitive portions while retaining the network structure.
+
+## What it detects
+
+| Area | Examples |
+|---|---|
+| Authentication | `Authorization`, `Proxy-Authorization`, bearer tokens, auth headers |
+| Sessions | request/response cookies and `Set-Cookie` |
+| API keys | `api_key`, `x-api-key`, `client_secret`, private-key fields |
+| Query credentials | `token`, `access_token`, `password`, `signature`, `jwt` |
+| Personal data | email addresses and IPv4 addresses inside text or JSON bodies |
+| Infrastructure | `serverIPAddress` |
+
+Header names and harmless request data remain visible. For example:
+
+```text
+Before: /orders?access_token=tok_live_123&page=2
+After:  /orders?access_token=[REDACTED:query-secret:622228168]&page=2
+```
+
+The numeric suffix is deterministic: the same input value receives the same marker within and across runs. A security-critical tool should not claim that deterministic hashing is cryptographic anonymization, so TraceVeil labels it as redaction rather than anonymity.
+
+## Quick start
+
+Requirements:
+
+- MoonBit 0.1.20260920 or newer
+- Native compiler support
+- Git (used by the MoonBit package registry)
+
+```bash
+moon update
+moon build --release
+```
+
+Audit a trace:
+
+```bash
+moon run cmd/main -- audit examples/sample.har
+```
+
+Create a sanitized trace and report:
+
+```bash
+moon run cmd/main -- redact examples/sample.har \
+  --out examples/sample.safe.har \
+  --report examples/sample.report.md
+```
+
+Use a stricter body policy:
+
+```bash
+moon run cmd/main -- redact trace.har \
+  --out trace.safe.har \
+  --body drop
+```
+
+Available body policies:
+
+| Policy | Behavior |
+|---|---|
+| `redact` | Parse JSON bodies, redact sensitive keys and identifiers, and retain structure |
+| `drop` | Replace request and response body text with `[REDACTED:body]` |
+| `keep` | Keep body text unchanged while still redacting HAR-level credential fields |
+
+Use `audit --strict` in CI when any finding should fail the job.
+
+## Example output
+
+The checked-in [sample report](examples/sample.report.md) identifies authorization headers, cookies, query tokens, a JSON password, an email address, an IP address, an API key, and a server IP. The sanitized [sample HAR](examples/sample.safe.har) retains the request path, query parameter names, response status, timings, and payload shape.
+
+## Library API
+
+```moonbit
+let options = @traceveil.RedactionOptions::new(
+  body_policy=@traceveil.Drop,
+)
+
+let result = @traceveil.sanitize_har(
+  har_source,
+  source_name="trace.har",
+  options~,
+)
+
+println(result.sanitized_har())
+println(result.report())
+```
+
+Lower-level helpers are also available:
+
+```moonbit
+let clean_text = @traceveil.sanitize_text("mail alice@example.com")
+let clean_url = @traceveil.sanitize_url(
+  "https://api.example.com/?token=secret&page=2",
+)
+```
+
+## Safety model
+
+TraceVeil is a deterministic, best-effort sanitizer. It does not prove that every secret has been removed.
+
+- Always review sanitized output before publishing it.
+- Never place a real production HAR in a public issue or repository.
+- Use synthetic fixtures for tests and demonstrations.
+- Treat retained request metadata as potentially sensitive.
+- Add organization-specific rules for proprietary credential formats when needed.
+
+See [SECURITY.md](SECURITY.md) for reporting vulnerabilities.
+
+## Project status
+
+The `0.1.0` implementation includes:
+
+- standard-library-only core logic
+- a native CLI backed by `moonbitlang/x/fs`
+- deterministic text, URL, header, cookie, query, and JSON-body redaction
+- Markdown audit reports
+- automated tests covering the main redaction paths
+- a checked-in end-to-end HAR example and report
+
+The next steps are tracked in [docs/PROPOSAL.md](docs/PROPOSAL.md).
+
+## Development
+
+```bash
+moon fmt --check
+moon check -d
+moon test
+```
+
+Run the end-to-end smoke test:
+
+```powershell
+powershell -NoProfile -ExecutionPolicy Bypass -File scripts\smoke.ps1
+```
+
+On a Unix-like shell:
+
+```bash
+sh scripts/smoke.sh
+```
+
+## Why it does not duplicate existing Mooncakes packages
+
+As of 2026-12-09, mooncakes.io contains HAR parsing/performance tools such as `cpypypypy/har-toolkit` and `k5111114s/xb123`, plus generic text redaction packages. TraceVeil combines HAR-aware traversal, credential classification, stable sanitization, and publishable audit reports into one workflow. General diff, parsing, and redaction dependencies remain complementary rather than being reimplemented.
+
+## License
+
+Apache-2.0. See [LICENSE](LICENSE).
