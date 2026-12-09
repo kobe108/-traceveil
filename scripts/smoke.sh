@@ -8,6 +8,11 @@ moon run cmd/main -- redact examples/sample.har \
   --out "$tmp_dir/sample.safe.har" \
   --report "$tmp_dir/sample.report.md"
 
+moon run cmd/main -- redact examples/custom-rules.har \
+  --config examples/traceveil.rules.json \
+  --out "$tmp_dir/custom-rules.safe.har" \
+  --report "$tmp_dir/custom-rules.report.md"
+
 for forbidden in \
   tok_live_demo_123 \
   cookie-session-demo \
@@ -21,6 +26,29 @@ for forbidden in \
 do
   if grep -F "$forbidden" "$tmp_dir/sample.safe.har" "$tmp_dir/sample.report.md"; then
     echo "Sensitive sample value remained after redaction: $forbidden" >&2
+    exit 1
+  fi
+done
+
+for forbidden in \
+  custom-header-secret \
+  custom-query-secret \
+  account-secret \
+  builtin-secret
+do
+  if grep -F "$forbidden" \
+    "$tmp_dir/custom-rules.safe.har" \
+    "$tmp_dir/custom-rules.report.md"
+  then
+    echo "Custom rule failed to redact: $forbidden" >&2
+    exit 1
+  fi
+done
+
+for allowed in public-token trace-123 trace-body trace-response
+do
+  if ! grep -F "$allowed" "$tmp_dir/custom-rules.safe.har" >/dev/null; then
+    echo "Allowlisted value was unexpectedly removed: $allowed" >&2
     exit 1
   fi
 done

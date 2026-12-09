@@ -62,6 +62,20 @@ Audit a trace:
 moon run cmd/main -- audit examples/sample.har
 ```
 
+Audit with project-specific rules:
+
+```bash
+moon run cmd/main -- audit trace.har \
+  --config examples/traceveil.rules.json
+```
+
+Run the checked-in custom-rule example:
+
+```bash
+moon run cmd/main -- audit examples/custom-rules.har \
+  --config examples/traceveil.rules.json
+```
+
 Create a sanitized trace and report:
 
 ```bash
@@ -87,6 +101,39 @@ Available body policies:
 | `keep` | Keep body text unchanged while still redacting HAR-level credential fields |
 
 Use `audit --strict` in CI when any finding should fail the job.
+
+## Custom rules
+
+TraceVeil can load a versioned JSON rule file with `--config`. This is useful for internal header names, proprietary query parameters, customer identifiers, and fields that should be explicitly preserved.
+
+```json
+{
+  "version": 1,
+  "sensitive_headers": ["X-Company-Key"],
+  "sensitive_query_keys": ["customer_token"],
+  "sensitive_body_keys": ["account_number"],
+  "allowed_keys": ["trace_id"],
+  "body_policy": "redact",
+  "redact_emails": true,
+  "redact_ip_addresses": true
+}
+```
+
+Rules behave as follows:
+
+| Field | Behavior |
+|---|---|
+| `sensitive_headers` | Redact matching request/response headers as `custom-rule` |
+| `sensitive_query_keys` | Redact matching query and URL fragment parameters |
+| `sensitive_body_keys` | Redact matching JSON body fields |
+| `allowed_keys` | Explicitly preserve a key even when a built-in or custom rule would match |
+| `body_policy` | Set the default `redact`, `drop`, or `keep` policy |
+| `redact_emails` | Enable or disable email detection |
+| `redact_ip_addresses` | Enable or disable IPv4 detection |
+
+Key matching is case-insensitive and ignores punctuation. For example, `X-Company-Key` and `x_company_key` match the same normalized key.
+
+Command-line `--body` takes precedence over the config file. An invalid config version, field type, or body policy fails before the HAR is processed.
 
 ## Example output
 
@@ -132,16 +179,17 @@ See [SECURITY.md](SECURITY.md) for reporting vulnerabilities.
 
 ## Project status
 
-The `0.1.0` implementation includes:
+The current implementation includes:
 
 - standard-library-only core logic
 - a native CLI backed by `moonbitlang/x/fs`
 - deterministic text, URL, header, cookie, query, and JSON-body redaction
+- project-specific JSON rules and allowlists
 - Markdown audit reports
 - automated tests covering the main redaction paths
 - a checked-in end-to-end HAR example and report
 
-The next steps are tracked in [docs/PROPOSAL.md](docs/PROPOSAL.md).
+The `0.2.0` release adds custom rules, allowlists, configurable detection, and config-driven body policies. The next steps are tracked in [docs/PROPOSAL.md](docs/PROPOSAL.md).
 
 ## Development
 

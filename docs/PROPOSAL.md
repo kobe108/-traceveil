@@ -65,10 +65,10 @@ TraceVeil does not attempt to replace those packages. Its contribution is the en
 - Add CI formatting, warning-free checks, and tests.
 - Add real developer documentation and a contribution guide.
 
-### January: configurable v0.2
+### Configurable v0.2
 
-- Add a user rule file for custom header names, query keys, and body fields.
-- Add allowlists for expected public identifiers.
+- Added a user rule file for custom header names, query keys, and body fields.
+- Added allowlists for expected public identifiers.
 - Add JSON output for CI integrations.
 - Add a bounded HTML report renderer.
 

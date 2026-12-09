@@ -30,6 +30,7 @@ pub(all) enum FindingKind {
   BodySecret
   UrlCredential
   ServerIdentifier
+  CustomRule
 } derive(Eq)
 
 ///|
@@ -75,6 +76,7 @@ pub struct RedactionOptions {
   redact_emails : Bool
   redact_ip_addresses : Bool
   redact_server_ip : Bool
+  rules : RuleConfig
 }
 
 ///|
@@ -83,8 +85,27 @@ pub fn RedactionOptions::new(
   redact_emails? : Bool = true,
   redact_ip_addresses? : Bool = true,
   redact_server_ip? : Bool = true,
+  rules? : RuleConfig = RuleConfig::empty(),
 ) -> RedactionOptions {
-  { body_policy, redact_emails, redact_ip_addresses, redact_server_ip, }
+  { body_policy, redact_emails, redact_ip_addresses, redact_server_ip, rules, }
+}
+
+///|
+pub fn RedactionOptions::from_rules(rules : RuleConfig) -> RedactionOptions {
+  RedactionOptions::new(
+    body_policy=rules.body_policy().unwrap_or(Redact),
+    redact_emails=rules.redact_emails().unwrap_or(true),
+    redact_ip_addresses=rules.redact_ip_addresses().unwrap_or(true),
+    rules~,
+  )
+}
+
+///|
+pub fn RedactionOptions::with_body_policy(
+  self : RedactionOptions,
+  body_policy : BodyPolicy,
+) -> RedactionOptions {
+  { ..self, body_policy, }
 }
 
 ///|
@@ -154,6 +175,7 @@ pub impl Show for FindingKind with fn to_string(self : FindingKind) -> String {
     BodySecret => "body-secret"
     UrlCredential => "url-credential"
     ServerIdentifier => "server-identifier"
+    CustomRule => "custom-rule"
   }
 }
 

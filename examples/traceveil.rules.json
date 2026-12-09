@@ -1,0 +1,19 @@
+{
+  "version": 1,
+  "sensitive_headers": [
+    "X-Company-Key"
+  ],
+  "sensitive_query_keys": [
+    "customer_token"
+  ],
+  "sensitive_body_keys": [
+    "account_number"
+  ],
+  "allowed_keys": [
+    "trace_id",
+    "token"
+  ],
+  "body_policy": "redact",
+  "redact_emails": true,
+  "redact_ip_addresses": true
+}

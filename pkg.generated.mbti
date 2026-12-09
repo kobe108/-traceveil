@@ -4,7 +4,9 @@ package "kobe108/traceveil"
 // Values
 pub fn default_options() -> RedactionOptions
 
-pub fn describe_sensitive_key(String) -> FindingKind?
+pub fn describe_sensitive_key(String, options? : RedactionOptions) -> FindingKind?
+
+pub fn parse_rule_config(String) -> RuleConfig raise
 
 pub fn sanitize_har(String, source_name? : String, options? : RedactionOptions) -> RedactionResult raise
 
@@ -51,6 +53,7 @@ pub(all) enum FindingKind {
   BodySecret
   UrlCredential
   ServerIdentifier
+  CustomRule
 } derive(Eq)
 pub fn FindingKind::equal(Self, Self) -> Bool
 pub fn FindingKind::not_equal(Self, Self) -> Bool
@@ -63,8 +66,11 @@ pub struct RedactionOptions {
   redact_emails : Bool
   redact_ip_addresses : Bool
   redact_server_ip : Bool
+  rules : RuleConfig
 }
-pub fn RedactionOptions::new(body_policy? : BodyPolicy, redact_emails? : Bool, redact_ip_addresses? : Bool, redact_server_ip? : Bool) -> Self
+pub fn RedactionOptions::from_rules(RuleConfig) -> Self
+pub fn RedactionOptions::new(body_policy? : BodyPolicy, redact_emails? : Bool, redact_ip_addresses? : Bool, redact_server_ip? : Bool, rules? : RuleConfig) -> Self
+pub fn RedactionOptions::with_body_policy(Self, BodyPolicy) -> Self
 
 pub struct RedactionResult {
   sanitized_json : Json
@@ -82,6 +88,24 @@ pub fn RedactionResult::redaction_count(Self) -> Int
 pub fn RedactionResult::report(Self) -> String
 pub fn RedactionResult::sanitized_har(Self) -> String
 pub fn RedactionResult::sanitized_json(Self) -> Json
+
+pub struct RuleConfig {
+  sensitive_headers : Array[String]
+  sensitive_query_keys : Array[String]
+  sensitive_body_keys : Array[String]
+  allowed_keys : Array[String]
+  body_policy_value : BodyPolicy?
+  redact_emails_value : Bool?
+  redact_ip_addresses_value : Bool?
+}
+pub fn RuleConfig::allowed_key_count(Self) -> Int
+pub fn RuleConfig::body_policy(Self) -> BodyPolicy?
+pub fn RuleConfig::empty() -> Self
+pub fn RuleConfig::redact_emails(Self) -> Bool?
+pub fn RuleConfig::redact_ip_addresses(Self) -> Bool?
+pub fn RuleConfig::sensitive_body_key_count(Self) -> Int
+pub fn RuleConfig::sensitive_header_count(Self) -> Int
+pub fn RuleConfig::sensitive_query_key_count(Self) -> Int
 
 pub(all) enum Severity {
   High

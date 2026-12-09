@@ -63,13 +63,14 @@ fn redact_header_array(
   headers : Array[Json],
   path : String,
   state : ScanState,
+  options : RedactionOptions,
 ) -> Json {
   let result = Array()
   for index, header in headers {
     match header {
       Json::Object(object) => {
         let name = object_get_string(object, "name").unwrap_or("")
-        match classify_header(name) {
+        match classify_header(name, options) {
           Some(kind) => {
             let updated = object.copy()
             let value = object.get("value").unwrap_or(Json::string(""))
@@ -98,6 +99,7 @@ fn redact_name_value_array(
   items : Array[Json],
   path : String,
   state : ScanState,
+  options : RedactionOptions,
   cookie_array? : Bool = false,
 ) -> Json {
   let result = Array()
@@ -119,16 +121,20 @@ fn redact_name_value_array(
           }
         } else {
           let name = object_get_string(object, "name").unwrap_or("")
-          if is_query_secret(name) && updated.contains("value") {
-            updated.set(
-              "value",
-              redact_sensitive_value(
-                updated.get("value").unwrap(),
-                append_path(append_index(path, index), "value"),
-                QuerySecret,
-                state,
-              ),
-            )
+          match classify_query_key(name, options) {
+            Some(kind) =>
+              if updated.contains("value") {
+                updated.set(
+                  "value",
+                  redact_sensitive_value(
+                    updated.get("value").unwrap(),
+                    append_path(append_index(path, index), "value"),
+                    kind,
+                    state,
+                  ),
+                )
+              }
+            None => ()
           }
         }
         result.push(Json::object(updated))
@@ -189,7 +195,10 @@ fn redact_object(
       "headers" =>
         match value {
           Json::Array(items) =>
-            result.set(key, redact_header_array(items, child_path, state))
+            result.set(
+              key,
+              redact_header_array(items, child_path, state, options),
+            )
           _ => result.set(key, value)
         }
       "cookies" =>
@@ -201,6 +210,7 @@ fn redact_object(
                 items,
                 child_path,
                 state,
+                options,
                 cookie_array=true,
               ),
             )
@@ -209,7 +219,10 @@ fn redact_object(
       "queryString" =>
         match value {
           Json::Array(items) =>
-            result.set(key, redact_name_value_array(items, child_path, state))
+            result.set(
+              key,
+              redact_name_value_array(items, child_path, state, options),
+            )
           _ => result.set(key, value)
         }
       "url" =>
@@ -233,6 +246,8 @@ fn redact_object(
                 child_path,
                 if has_url_credential {
                   UrlCredential
+                } else if url_has_custom_rule(url, options) {
+                  CustomRule
                 } else {
                   QuerySecret
                 },
@@ -256,12 +271,16 @@ fn redact_object(
           }
           _ => result.set(key, value)
         }
-      _ if is_body_secret_key(key) =>
-        result.set(
-          key,
-          redact_sensitive_value(value, child_path, BodySecret, state),
-        )
-      _ => result.set(key, redact_value(value, child_path, state, options))
+      _ =>
+        match classify_body_key(key, options) {
+          Some(kind) =>
+            result.set(
+              key,
+              redact_sensitive_value(value, child_path, kind, state),
+            )
+          None =>
+            result.set(key, redact_value(value, child_path, state, options))
+        }
     }
   }
   Json::object(result)

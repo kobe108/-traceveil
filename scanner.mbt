@@ -24,6 +24,32 @@ fn normalize_key(value : String) -> String {
 }
 
 ///|
+fn contains_normalized_key(keys : Array[String], key : String) -> Bool {
+  let normalized = normalize_key(key)
+  keys.iter().any(fn(candidate) { normalize_key(candidate) == normalized })
+}
+
+///|
+fn is_allowed_key(key : String, options : RedactionOptions) -> Bool {
+  contains_normalized_key(options.rules.allowed_keys, key)
+}
+
+///|
+fn is_custom_header(key : String, options : RedactionOptions) -> Bool {
+  contains_normalized_key(options.rules.sensitive_headers, key)
+}
+
+///|
+fn is_custom_query_key(key : String, options : RedactionOptions) -> Bool {
+  contains_normalized_key(options.rules.sensitive_query_keys, key)
+}
+
+///|
+fn is_custom_body_key(key : String, options : RedactionOptions) -> Bool {
+  contains_normalized_key(options.rules.sensitive_body_keys, key)
+}
+
+///|
 fn is_authorization_key(key : String) -> Bool {
   let key = normalize_key(key)
   key == "authorization" ||
@@ -61,7 +87,7 @@ fn is_api_key(key : String) -> Bool {
 }
 
 ///|
-fn is_query_secret(key : String) -> Bool {
+fn is_builtin_query_secret(key : String) -> Bool {
   let key = normalize_key(key)
   key == "token" ||
   key == "accesstoken" ||
@@ -81,8 +107,27 @@ fn is_query_secret(key : String) -> Bool {
 }
 
 ///|
-fn is_body_secret_key(key : String) -> Bool {
-  if is_query_secret(key) || is_api_key(key) || is_authorization_key(key) {
+fn classify_query_key(key : String, options : RedactionOptions) -> FindingKind? {
+  if is_allowed_key(key, options) {
+    None
+  } else if is_builtin_query_secret(key) {
+    Some(QuerySecret)
+  } else if is_custom_query_key(key, options) {
+    Some(CustomRule)
+  } else {
+    None
+  }
+}
+
+///|
+fn is_body_secret_key(key : String, options : RedactionOptions) -> Bool {
+  if is_allowed_key(key, options) {
+    return false
+  }
+  if is_builtin_query_secret(key) ||
+    is_api_key(key) ||
+    is_authorization_key(key) ||
+    is_custom_body_key(key, options) {
     return true
   }
   let key = normalize_key(key)
@@ -94,13 +139,30 @@ fn is_body_secret_key(key : String) -> Bool {
 }
 
 ///|
-fn classify_header(key : String) -> FindingKind? {
-  if is_authorization_key(key) {
+fn classify_body_key(key : String, options : RedactionOptions) -> FindingKind? {
+  if is_allowed_key(key, options) {
+    None
+  } else if is_custom_body_key(key, options) {
+    Some(CustomRule)
+  } else if is_body_secret_key(key, options) {
+    Some(BodySecret)
+  } else {
+    None
+  }
+}
+
+///|
+fn classify_header(key : String, options : RedactionOptions) -> FindingKind? {
+  if is_allowed_key(key, options) {
+    None
+  } else if is_authorization_key(key) {
     Some(Authorization)
   } else if is_session_key(key) {
     Some(Cookie)
   } else if is_api_key(key) {
     Some(ApiKey)
+  } else if is_custom_header(key, options) {
+    Some(CustomRule)
   } else {
     None
   }
@@ -379,16 +441,53 @@ fn redact_parameter_list(
         let raw_value = part[equal + 1:].to_owned()
         rebuilt.write_string(key)
         rebuilt.write_char('=')
-        if is_query_secret(key) {
-          rebuilt.write_string(marker(QuerySecret, raw_value))
-        } else {
-          rebuilt.write_string(redact_text(raw_value, options))
+        match classify_query_key(key, options) {
+          Some(kind) => rebuilt.write_string(marker(kind, raw_value))
+          None => rebuilt.write_string(redact_text(raw_value, options))
         }
       }
       None => rebuilt.write_string(redact_text(part, options))
     }
   }
   rebuilt.to_string()
+}
+
+///|
+fn parameters_have_custom_rule(
+  parameters : String,
+  options : RedactionOptions,
+) -> Bool {
+  parameters
+  .split("&")
+  .any(fn(raw_part) {
+    let part = raw_part.to_owned()
+    match part.find("=") {
+      Some(equal) => is_custom_query_key(part[:equal].to_owned(), options)
+      None => false
+    }
+  })
+}
+
+///|
+fn url_has_custom_rule(value : String, options : RedactionOptions) -> Bool {
+  let query_at = value.find("?")
+  let fragment_at = value.find("#")
+  let query_custom = match query_at {
+    Some(query) => {
+      let end = match fragment_at {
+        Some(fragment) => fragment
+        None => value.length()
+      }
+      parameters_have_custom_rule(value[query + 1:end].to_owned(), options)
+    }
+    None => false
+  }
+  let fragment_custom = match fragment_at {
+    Some(fragment) =>
+      parameters_have_custom_rule(value[fragment + 1:].to_owned(), options)
+    None => false
+  }
+  query_custom || fragment_custom
 }
 
 ///|
@@ -454,8 +553,15 @@ fn redact_url(value : String, options : RedactionOptions) -> String {
 }
 
 ///|
-pub fn describe_sensitive_key(key : String) -> FindingKind? {
-  classify_header(key)
+pub fn describe_sensitive_key(
+  key : String,
+  options? : RedactionOptions,
+) -> FindingKind? {
+  let options = match options {
+    Some(options) => options
+    None => default_options()
+  }
+  classify_header(key, options)
 }
 
 ///|

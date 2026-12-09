@@ -82,3 +82,82 @@ test "markdown report does not expose original secrets" {
     .contains("TraceVeil is a deterministic best-effort sanitizer"),
   )
 }
+
+///|
+test "rule config parses custom fields and defaults" {
+  let source =
+    #|{"version":1,"sensitive_headers":["X-Company-Key"],"sensitive_query_keys":["customer_token"],"sensitive_body_keys":["account_number"],"allowed_keys":["trace_id"],"body_policy":"drop","redact_emails":false,"redact_ip_addresses":false}
+  let config = @traceveil.parse_rule_config(source)
+  assert_eq(config.sensitive_header_count(), 1)
+  assert_eq(config.sensitive_query_key_count(), 1)
+  assert_eq(config.sensitive_body_key_count(), 1)
+  assert_eq(config.allowed_key_count(), 1)
+  assert_true(config.body_policy() == Some(@traceveil.Drop))
+  assert_true(config.redact_emails() == Some(false))
+  assert_true(config.redact_ip_addresses() == Some(false))
+}
+
+///|
+test "rule config rejects unsupported versions and field types" {
+  let mut version_failed = false
+  ignore(@traceveil.parse_rule_config("{\"version\":2}")) catch {
+    _ => version_failed = true
+  }
+  assert_true(version_failed)
+
+  let mut type_failed = false
+  ignore(
+    @traceveil.parse_rule_config(
+      "{\"version\":1,\"sensitive_headers\":\"X-Company-Key\"}",
+    ),
+  ) catch {
+    _ => type_failed = true
+  }
+  assert_true(type_failed)
+}
+
+///|
+test "custom rules and allowlist apply to HAR fields" {
+  let source =
+    #|{"log":{"entries":[{"request":{"url":"https://api.example.com/item?token=public-token&customer_token=custom-query&trace_id=trace-123","headers":[{"name":"X-Company-Key","value":"custom-header-secret"}],"queryString":[{"name":"token","value":"public-token"},{"name":"customer_token","value":"custom-query"},{"name":"trace_id","value":"trace-123"}],"cookies":[],"postData":{"mimeType":"application/json","text":"{\"account_number\":\"account-secret\",\"trace_id\":\"trace-body\",\"password\":\"builtin-secret\",\"email\":\"alice@example.com\",\"ip\":\"203.0.113.42\"}"},"headersSize":0,"bodySize":0},"response":{"status":200,"headers":[],"cookies":[],"content":{"mimeType":"text/plain","text":""},"headersSize":0,"bodySize":0},"timings":{}}]}}
+  let config = @traceveil.parse_rule_config(
+    (
+      #|{"version":1,"sensitive_headers":["X-Company-Key"],"sensitive_query_keys":["customer_token"],"sensitive_body_keys":["account_number"],"allowed_keys":["token","trace_id"],"redact_emails":false,"redact_ip_addresses":false}
+    ),
+  )
+  let options = @traceveil.RedactionOptions::from_rules(config)
+  let result = @traceveil.sanitize_har(source, options~)
+  let output = result.sanitized_har()
+  assert_true(output.contains("[REDACTED:custom-rule:"))
+  assert_false(output.contains("custom-header-secret"))
+  assert_false(output.contains("custom-query"))
+  assert_false(output.contains("account-secret"))
+  assert_false(output.contains("builtin-secret"))
+  assert_true(output.contains("public-token"))
+  assert_true(output.contains("trace-123"))
+  assert_true(output.contains("trace-body"))
+  assert_true(output.contains("alice@example.com"))
+  assert_true(output.contains("203.0.113.42"))
+}
+
+///|
+test "rule config body policy applies unless CLI overrides it" {
+  let source =
+    #|{"log":{"entries":[{"request":{"url":"https://example.com/","headers":[],"queryString":[],"cookies":[],"postData":{"mimeType":"text/plain","text":"body should disappear"},"headersSize":0,"bodySize":0},"response":{"status":200,"headers":[],"cookies":[],"content":{"mimeType":"text/plain","text":""},"headersSize":0,"bodySize":0},"timings":{}}]}}
+  let config = @traceveil.parse_rule_config(
+    "{\"version\":1,\"body_policy\":\"drop\"}",
+  )
+  let configured = @traceveil.sanitize_har(
+    source,
+    options=@traceveil.RedactionOptions::from_rules(config),
+  )
+  assert_false(configured.sanitized_har().contains("body should disappear"))
+
+  let overridden = @traceveil.sanitize_har(
+    source,
+    options=@traceveil.RedactionOptions::from_rules(config).with_body_policy(
+      @traceveil.Keep,
+    ),
+  )
+  assert_true(overridden.sanitized_har().contains("body should disappear"))
+}

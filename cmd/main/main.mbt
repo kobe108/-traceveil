@@ -2,9 +2,10 @@
 fn help_text() -> String {
   "TraceVeil - make browser HAR traces safe to share\n\n" +
   "Usage:\n" +
-  "  traceveil audit <input.har> [--report <path.md>] [--strict]\n" +
+  "  traceveil audit <input.har> [--config <rules.json>]\n" +
+  "                           [--report <path.md>] [--strict]\n" +
   "  traceveil redact <input.har> --out <safe.har> [--report <path.md>]\n" +
-  "                          [--body redact|drop|keep]\n" +
+  "                          [--config <rules.json>] [--body redact|drop|keep]\n" +
   "  traceveil --help\n" +
   "  traceveil --version\n\n" +
   "Body policies:\n" +
@@ -21,7 +22,9 @@ struct Cli {
   input : String
   mut output : String?
   mut report_path : String?
+  mut config_path : String?
   mut body_policy : @traceveil.BodyPolicy
+  mut body_explicit : Bool
   mut strict : Bool
 }
 
@@ -47,7 +50,9 @@ fn parse_cli(args : Array[String]) -> Cli raise {
     input,
     output: None,
     report_path: None,
+    config_path: None,
     body_policy: @traceveil.Redact,
+    body_explicit: false,
     strict: false,
   }
   let mut index = 2
@@ -67,11 +72,19 @@ fn parse_cli(args : Array[String]) -> Cli raise {
         cli.report_path = Some(args[index + 1])
         index += 2
       }
+      "--config" => {
+        if index + 1 >= args.length() {
+          fail("Missing path after --config")
+        }
+        cli.config_path = Some(args[index + 1])
+        index += 2
+      }
       "--body" => {
         if index + 1 >= args.length() {
           fail("Missing value after --body")
         }
         cli.body_policy = parse_body_policy(args[index + 1])
+        cli.body_explicit = true
         index += 2
       }
       "--strict" => {
@@ -85,10 +98,15 @@ fn parse_cli(args : Array[String]) -> Cli raise {
 }
 
 ///|
-fn read_input(path : String) -> String {
+fn read_text(path : String, label : String) -> String {
   @fs.read_file_to_string(path) catch {
-    _ => abort("Unable to read input HAR: \{path}")
+    _ => abort("Unable to read \{label}: \{path}")
   }
+}
+
+///|
+fn read_input(path : String) -> String {
+  read_text(path, "input HAR")
 }
 
 ///|
@@ -101,7 +119,19 @@ fn write_text(path : String, content : String, label : String) -> Unit {
 ///|
 fn process(cli : Cli) -> Unit {
   let source = read_input(cli.input)
-  let options = @traceveil.RedactionOptions::new(body_policy=cli.body_policy)
+  let rules = match cli.config_path {
+    None => @traceveil.RuleConfig::empty()
+    Some(path) => {
+      let config_source = read_text(path, "rule config")
+      @traceveil.parse_rule_config(config_source) catch {
+        _ => abort("Invalid TraceVeil rule config: \{path}")
+      }
+    }
+  }
+  let mut options = @traceveil.RedactionOptions::from_rules(rules)
+  if cli.body_explicit {
+    options = options.with_body_policy(cli.body_policy)
+  }
   let result = @traceveil.sanitize_har(source, source_name=cli.input, options~) catch {
     _ => abort("Input is not valid HAR 1.2 JSON: \{cli.input}")
   }
@@ -150,7 +180,7 @@ fn main {
     return
   }
   if all_args.length() == 2 && all_args[1] == "--version" {
-    println("TraceVeil 0.1.0")
+    println("TraceVeil 0.2.0")
     return
   }
   let args = if all_args.length() > 0 { all_args[1:].to_owned() } else { [] }
