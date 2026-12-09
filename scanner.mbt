@@ -326,7 +326,11 @@ fn redact_ipv4(value : String) -> String {
   let mut cursor = 0
   let mut copied = 0
   while cursor < value.length() {
-    let starts_token = cursor == 0 || !is_digit(char_at(value, cursor - 1))
+    let starts_token = cursor == 0 ||
+      (
+        !is_digit(char_at(value, cursor - 1)) &&
+        char_at(value, cursor - 1) != '.'
+      )
     if !starts_token || !is_digit(char_at(value, cursor)) {
       cursor += 1
       continue
@@ -342,7 +346,10 @@ fn redact_ipv4(value : String) -> String {
                 char_at(value, after_third) == '.' =>
                 match parse_octet(value, after_third + 1) {
                   Some(end) if end == value.length() ||
-                    !is_digit(char_at(value, end)) => {
+                    (
+                      !is_digit(char_at(value, end)) &&
+                      char_at(value, end) != '.'
+                    ) => {
                     out.write_string(value[copied:cursor].to_owned())
                     let ip = value[cursor:end].to_owned()
                     out.write_string(marker(IpAddress, ip))

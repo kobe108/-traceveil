@@ -70,6 +70,29 @@ test "drop body policy replaces payload text" {
 }
 
 ///|
+test "keep body policy retains harmless text but redacts explicit fields" {
+  let source =
+    #|{"log":{"entries":[{"request":{"url":"https://example.com/","headers":[],"queryString":[],"cookies":[],"postData":{"mimeType":"application/json","text":"{\"password\":\"body-password-secret\",\"email\":\"alice@example.com\",\"request_id\":\"req-123\"}"},"headersSize":0,"bodySize":0},"response":{"status":200,"headers":[],"cookies":[],"content":{"mimeType":"text/plain","text":""},"headersSize":0,"bodySize":0},"timings":{}}]}}
+  let options = @traceveil.RedactionOptions::new(body_policy=@traceveil.Keep)
+  let output = @traceveil.sanitize_har(source, options~).sanitized_har()
+  assert_false(output.contains("body-password-secret"))
+  assert_true(output.contains("[REDACTED:body-secret:"))
+  assert_true(output.contains("alice@example.com"))
+  assert_true(output.contains("req-123"))
+}
+
+///|
+test "ipv4 detection ignores invalid octets and version chains" {
+  assert_eq(@traceveil.sanitize_text("999.1.1.1"), "999.1.1.1")
+  assert_eq(@traceveil.sanitize_text("1.1.1.1.5"), "1.1.1.1.5")
+  assert_true(
+    @traceveil.sanitize_text("valid 203.0.113.42").contains(
+      "[REDACTED:ip-address:",
+    ),
+  )
+}
+
+///|
 test "markdown report does not expose original secrets" {
   let source =
     #|{"log":{"entries":[{"request":{"url":"https://example.com/?api_key=very-secret","headers":[],"queryString":[],"cookies":[],"headersSize":0,"bodySize":0},"response":{"status":200,"headers":[],"cookies":[],"content":{"mimeType":"text/plain","text":""},"headersSize":0,"bodySize":0},"timings":{}}]}}
@@ -81,6 +104,25 @@ test "markdown report does not expose original secrets" {
     .report()
     .contains("TraceVeil is a deterministic best-effort sanitizer"),
   )
+}
+
+///|
+test "json audit output is structured and secret-free" {
+  let source =
+    #|{"log":{"entries":[{"request":{"url":"https://api.example.com/?token=query-secret-json","headers":[{"name":"Authorization","value":"Bearer header-secret-json"}],"queryString":[],"cookies":[],"headersSize":0,"bodySize":0},"response":{"status":200,"headers":[],"cookies":[],"content":{"mimeType":"application/json","text":"{\"email\":\"alice@example.com\"}"},"headersSize":0,"bodySize":0},"timings":{}}]}}
+  let result = @traceveil.sanitize_har(source, source_name="ci.har")
+  let json = result.audit_json()
+  let parsed = @json.parse(json)
+  assert_true(parsed is Json::Object(_))
+  assert_true(json.contains("\"schema_version\": 1"))
+  assert_true(json.contains("\"clean\": false"))
+  assert_true(json.contains("\"source\": \"ci.har\""))
+  assert_true(json.contains("\"findings\": 3"))
+  assert_true(json.contains("\"category\": \"authorization\""))
+  assert_true(json.contains("\"category\": \"email\""))
+  assert_false(json.contains("query-secret-json"))
+  assert_false(json.contains("header-secret-json"))
+  assert_false(json.contains("alice@example.com"))
 }
 
 ///|
@@ -114,6 +156,16 @@ test "rule config rejects unsupported versions and field types" {
     _ => type_failed = true
   }
   assert_true(type_failed)
+
+  let mut empty_rule_failed = false
+  ignore(
+    @traceveil.parse_rule_config(
+      "{\"version\":1,\"sensitive_headers\":[\"  \"]}",
+    ),
+  ) catch {
+    _ => empty_rule_failed = true
+  }
+  assert_true(empty_rule_failed)
 }
 
 ///|

@@ -79,15 +79,20 @@ pub struct RedactionResult {
   findings : Array[Finding]
   entry_count : Int
   redaction_count : Int
+  source_name : String
 }
+pub fn RedactionResult::audit_json(Self) -> String
 pub fn RedactionResult::entry_count(Self) -> Int
 pub fn RedactionResult::findings(Self) -> Array[Finding]
 pub fn RedactionResult::high_finding_count(Self) -> Int
 pub fn RedactionResult::is_clean(Self) -> Bool
+pub fn RedactionResult::low_finding_count(Self) -> Int
+pub fn RedactionResult::medium_finding_count(Self) -> Int
 pub fn RedactionResult::redaction_count(Self) -> Int
 pub fn RedactionResult::report(Self) -> String
 pub fn RedactionResult::sanitized_har(Self) -> String
 pub fn RedactionResult::sanitized_json(Self) -> Json
+pub fn RedactionResult::source_name(Self) -> String
 
 pub struct RuleConfig {
   sensitive_headers : Array[String]

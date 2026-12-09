@@ -102,6 +102,51 @@ Available body policies:
 
 Use `audit --strict` in CI when any finding should fail the job.
 
+### JSON audit output
+
+Use JSON when another tool needs to consume the audit result:
+
+```bash
+moon run cmd/main -- audit trace.har --format json
+```
+
+Write it to a file:
+
+```bash
+moon run cmd/main -- audit trace.har \
+  --format json \
+  --report audit.json
+```
+
+`--json` is a shorthand for `--format json`. In JSON mode, stdout contains only the audit document when `--report` is omitted.
+
+The schema includes:
+
+```json
+{
+  "schema_version": 1,
+  "tool": {
+    "name": "TraceVeil",
+    "version": "0.3.0"
+  },
+  "source": "trace.har",
+  "clean": false,
+  "summary": {
+    "entries": 1,
+    "findings": 12,
+    "redactions": 12,
+    "high": 8,
+    "medium": 3,
+    "low": 1
+  },
+  "findings": []
+}
+```
+
+Each finding contains `index`, `severity`, `category`, `path`, and the safe `replacement` marker. Original sensitive values are never included.
+
+See the checked-in [sample JSON audit](examples/sample.audit.json).
+
 ## Custom rules
 
 TraceVeil can load a versioned JSON rule file with `--config`. This is useful for internal header names, proprietary query parameters, customer identifiers, and fields that should be explicitly preserved.
@@ -186,10 +231,11 @@ The current implementation includes:
 - deterministic text, URL, header, cookie, query, and JSON-body redaction
 - project-specific JSON rules and allowlists
 - Markdown audit reports
+- structured JSON audit reports for CI
 - automated tests covering the main redaction paths
 - a checked-in end-to-end HAR example and report
 
-The `0.2.0` release adds custom rules, allowlists, configurable detection, and config-driven body policies. The next steps are tracked in [docs/PROPOSAL.md](docs/PROPOSAL.md).
+The `0.3.0` release adds structured JSON audit output and strengthens `keep` body handling, IPv4 detection, and rule validation. The next steps are tracked in [docs/PROPOSAL.md](docs/PROPOSAL.md).
 
 ## Development
 

@@ -13,6 +13,10 @@ moon run cmd/main -- redact examples/custom-rules.har \
   --out "$tmp_dir/custom-rules.safe.har" \
   --report "$tmp_dir/custom-rules.report.md"
 
+moon run cmd/main -- audit examples/sample.har \
+  --format json \
+  --report "$tmp_dir/sample.audit.json"
+
 for forbidden in \
   tok_live_demo_123 \
   cookie-session-demo \
@@ -49,6 +53,18 @@ for allowed in public-token trace-123 trace-body trace-response
 do
   if ! grep -F "$allowed" "$tmp_dir/custom-rules.safe.har" >/dev/null; then
     echo "Allowlisted value was unexpectedly removed: $allowed" >&2
+    exit 1
+  fi
+done
+
+for expected in \
+  '"schema_version": 1' \
+  '"clean": false' \
+  '"findings": 12' \
+  '"redactions": 12'
+do
+  if ! grep -F "$expected" "$tmp_dir/sample.audit.json" >/dev/null; then
+    echo "JSON audit output is missing: $expected" >&2
     exit 1
   fi
 done

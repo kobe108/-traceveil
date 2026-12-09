@@ -3,7 +3,8 @@ fn help_text() -> String {
   "TraceVeil - make browser HAR traces safe to share\n\n" +
   "Usage:\n" +
   "  traceveil audit <input.har> [--config <rules.json>]\n" +
-  "                           [--report <path.md>] [--strict]\n" +
+  "                           [--format text|json] [--report <path>]\n" +
+  "                           [--strict]\n" +
   "  traceveil redact <input.har> --out <safe.har> [--report <path.md>]\n" +
   "                          [--config <rules.json>] [--body redact|drop|keep]\n" +
   "  traceveil --help\n" +
@@ -25,7 +26,14 @@ struct Cli {
   mut config_path : String?
   mut body_policy : @traceveil.BodyPolicy
   mut body_explicit : Bool
+  mut audit_format : AuditFormat
   mut strict : Bool
+}
+
+///|
+enum AuditFormat {
+  Text
+  Json
 }
 
 ///|
@@ -35,6 +43,15 @@ fn parse_body_policy(value : String) -> @traceveil.BodyPolicy raise {
     "drop" => @traceveil.Drop
     "keep" => @traceveil.Keep
     _ => fail("Unknown body policy: \{value}")
+  }
+}
+
+///|
+fn parse_audit_format(value : String) -> AuditFormat raise {
+  match value {
+    "text" => Text
+    "json" => Json
+    _ => fail("Unknown audit format: \{value}")
   }
 }
 
@@ -53,6 +70,7 @@ fn parse_cli(args : Array[String]) -> Cli raise {
     config_path: None,
     body_policy: @traceveil.Redact,
     body_explicit: false,
+    audit_format: Text,
     strict: false,
   }
   let mut index = 2
@@ -87,11 +105,28 @@ fn parse_cli(args : Array[String]) -> Cli raise {
         cli.body_explicit = true
         index += 2
       }
+      "--format" => {
+        if index + 1 >= args.length() {
+          fail("Missing value after --format")
+        }
+        cli.audit_format = parse_audit_format(args[index + 1])
+        index += 2
+      }
+      "--json" => {
+        cli.audit_format = Json
+        index += 1
+      }
       "--strict" => {
         cli.strict = true
         index += 1
       }
       unknown => fail("Unknown option: \{unknown}\n\n\{help_text()}")
+    }
+  }
+  if command != "audit" {
+    match cli.audit_format {
+      Json => fail("JSON audit format is only available for the audit command")
+      Text => ()
     }
   }
   cli
@@ -137,16 +172,30 @@ fn process(cli : Cli) -> Unit {
   }
   match cli.command {
     "audit" => {
-      match cli.report_path {
-        Some(path) => {
-          write_text(path, result.report(), "privacy report")
-          println("TraceVeil report written to \{path}")
+      match cli.audit_format {
+        Json => {
+          let output = result.audit_json()
+          match cli.report_path {
+            Some(path) => {
+              write_text(path, output, "JSON audit report")
+              println("TraceVeil JSON audit report written to \{path}")
+            }
+            None => println(output)
+          }
         }
-        None => println(result.report())
+        Text => {
+          match cli.report_path {
+            Some(path) => {
+              write_text(path, result.report(), "privacy report")
+              println("TraceVeil report written to \{path}")
+            }
+            None => println(result.report())
+          }
+          println(
+            "Checked \{result.entry_count()} HAR entries; found \{result.redaction_count()} sensitive item(s).",
+          )
+        }
       }
-      println(
-        "Checked \{result.entry_count()} HAR entries; found \{result.redaction_count()} sensitive item(s).",
-      )
       if cli.strict && result.redaction_count() > 0 {
         abort("Strict audit failed: redaction is required")
       }
@@ -180,7 +229,7 @@ fn main {
     return
   }
   if all_args.length() == 2 && all_args[1] == "--version" {
-    println("TraceVeil 0.2.0")
+    println("TraceVeil 0.3.0")
     return
   }
   let args = if all_args.length() > 0 { all_args[1:].to_owned() } else { [] }

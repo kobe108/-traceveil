@@ -6,6 +6,8 @@ package "kobe108/traceveil/cmd/main"
 // Errors
 
 // Types and methods
+type AuditFormat
+
 type Cli
 
 // Type aliases

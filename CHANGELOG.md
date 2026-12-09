@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.3.0 - 2026-12-10
+
+- Added a versioned JSON audit schema for CI integrations.
+- Added `audit --format json`, `audit --json`, and JSON report files.
+- Added stable summary counts and safe finding details without original secrets.
+- Changed `keep` body policy to retain harmless JSON text while redacting explicit credential fields.
+- Tightened IPv4 detection to reject invalid octets and dotted version chains.
+- Rejected empty custom rule names while continuing to validate config versions and types.
+
 ## 0.2.0 - 2026-12-10
 
 - Added versioned `.traceveil.json` rule configuration.

@@ -12,6 +12,11 @@ moon run cmd/main -- redact examples/custom-rules.har `
   --out (Join-Path $tmpDir "custom-rules.safe.har") `
   --report (Join-Path $tmpDir "custom-rules.report.md")
 
+$auditJson = Join-Path $tmpDir "sample.audit.json"
+moon run cmd/main -- audit examples/sample.har `
+  --format json `
+  --report $auditJson
+
 $forbidden = @(
   "tok_live_demo_123",
   "cookie-session-demo",
@@ -60,6 +65,17 @@ foreach ($value in @("public-token", "trace-123", "trace-body", "trace-response"
   if (-not (Select-String -LiteralPath $customSafe -Pattern $value -SimpleMatch)) {
     throw "Allowlisted value was unexpectedly removed: $value"
   }
+}
+
+$audit = Get-Content -Raw $auditJson | ConvertFrom-Json
+if ($audit.schema_version -ne 1) {
+  throw "JSON audit schema_version is invalid"
+}
+if ($audit.clean -ne $false) {
+  throw "JSON audit clean flag is invalid"
+}
+if ($audit.summary.findings -ne 12 -or $audit.summary.redactions -ne 12) {
+  throw "JSON audit summary is invalid"
 }
 
 Write-Host "TraceVeil smoke test passed."

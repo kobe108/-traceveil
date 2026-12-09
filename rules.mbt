@@ -69,7 +69,14 @@ fn json_string_array(
       let result = Array()
       for index, item in items {
         match item {
-          Json::String(value) => result.push(value)
+          Json::String(value) =>
+            if normalize_key(value).is_empty() {
+              fail(
+                "TraceVeil config field '\{field}' contains an empty rule at index \{index}",
+              )
+            } else {
+              result.push(value)
+            }
           _ =>
             fail(
               "TraceVeil config field '\{field}' must contain only strings (index \{index})",

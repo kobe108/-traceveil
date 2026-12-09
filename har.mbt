@@ -158,7 +158,14 @@ fn redact_body_text(
       add_finding(state, path, BodySecret, replacement)
       replacement
     }
-    Keep => text
+    Keep => {
+      let parsed = Some(@json.parse(text)) catch { _ => None }
+      match parsed {
+        Some(json) =>
+          redact_value(json, path, state, options).stringify(indent=2)
+        None => text
+      }
+    }
     Redact => {
       let parsed = Some(@json.parse(text)) catch { _ => None }
       match parsed {
@@ -421,5 +428,6 @@ pub fn sanitize_har(
     findings: state.findings,
     entry_count: state.entry_count,
     redaction_count: state.findings.length(),
+    source_name,
   }
 }
