@@ -22,6 +22,11 @@ moon run cmd/main -- audit examples/sample.har \
   --max-findings 2 \
   --report "$tmp_dir/sample.audit.html"
 
+moon run cmd/main -- redact examples/multi-page.har \
+  --page page_checkout \
+  --out "$tmp_dir/checkout.safe.har" \
+  --report "$tmp_dir/checkout.report.md"
+
 for forbidden in \
   tok_live_demo_123 \
   cookie-session-demo \
@@ -84,5 +89,25 @@ do
     exit 1
   fi
 done
+
+if ! grep -F 'page_checkout' "$tmp_dir/checkout.safe.har" >/dev/null; then
+  echo 'Page selection removed the requested page' >&2
+  exit 1
+fi
+
+for forbidden in page_admin 'Admin console' admin-secret admin_page
+do
+  if grep -F "$forbidden" "$tmp_dir/checkout.safe.har"; then
+    echo "Page selection left unrelated content: $forbidden" >&2
+    exit 1
+  fi
+done
+
+if ! grep -F 'Selection: `page: page_checkout`' \
+  "$tmp_dir/checkout.report.md" >/dev/null
+then
+  echo 'Page selection metadata is missing from the report' >&2
+  exit 1
+fi
 
 echo "TraceVeil smoke test passed."

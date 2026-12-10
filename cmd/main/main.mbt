@@ -5,9 +5,10 @@ fn help_text() -> String {
   "  traceveil audit <input.har> [--config <rules.json>]\n" +
   "                           [--format text|json|html]\n" +
   "                           [--max-findings <0-250>] [--report <path>]\n" +
-  "                           [--strict]\n" +
+  "                           [--page <id> | --entry <index>] [--strict]\n" +
   "  traceveil redact <input.har> --out <safe.har> [--report <path.md>]\n" +
   "                          [--config <rules.json>] [--body redact|drop|keep]\n" +
+  "                          [--page <id> | --entry <index>]\n" +
   "  traceveil --help\n" +
   "  traceveil --version\n\n" +
   "Body policies:\n" +
@@ -30,6 +31,8 @@ struct Cli {
   mut audit_format : AuditFormat
   mut max_findings : Int
   mut max_findings_set : Bool
+  mut page_id : String?
+  mut entry_index : Int?
   mut strict : Bool
 }
 
@@ -79,6 +82,24 @@ fn parse_max_findings(value : String) -> Int raise {
 }
 
 ///|
+fn parse_entry_index(value : String) -> Int raise {
+  if value.is_empty() {
+    fail("--entry requires a non-negative integer")
+  }
+  let mut result = 0
+  for char in value {
+    if char < '0' || char > '9' {
+      fail("--entry must be a non-negative integer")
+    }
+    result = result * 10 + (char.to_int() - '0'.to_int())
+    if result > 1_000_000 {
+      fail("--entry index is too large")
+    }
+  }
+  result
+}
+
+///|
 fn parse_cli(args : Array[String]) -> Cli raise {
   if args.length() < 2 {
     fail(help_text())
@@ -96,6 +117,8 @@ fn parse_cli(args : Array[String]) -> Cli raise {
     audit_format: Text,
     max_findings: 100,
     max_findings_set: false,
+    page_id: None,
+    entry_index: None,
     strict: false,
   }
   let mut index = 2
@@ -149,6 +172,23 @@ fn parse_cli(args : Array[String]) -> Cli raise {
         cli.max_findings_set = true
         index += 2
       }
+      "--page" => {
+        if index + 1 >= args.length() {
+          fail("Missing id after --page")
+        }
+        if args[index + 1].is_empty() {
+          fail("--page requires a non-empty page id")
+        }
+        cli.page_id = Some(args[index + 1])
+        index += 2
+      }
+      "--entry" => {
+        if index + 1 >= args.length() {
+          fail("Missing index after --entry")
+        }
+        cli.entry_index = Some(parse_entry_index(args[index + 1]))
+        index += 2
+      }
       "--strict" => {
         cli.strict = true
         index += 1
@@ -168,6 +208,10 @@ fn parse_cli(args : Array[String]) -> Cli raise {
       Html => ()
       _ => fail("--max-findings is only available with --format html")
     }
+  }
+  match (cli.page_id, cli.entry_index) {
+    (Some(_), Some(_)) => fail("--page and --entry cannot be used together")
+    _ => ()
   }
   cli
 }
@@ -207,7 +251,19 @@ fn process(cli : Cli) -> Unit {
   if cli.body_explicit {
     options = options.with_body_policy(cli.body_policy)
   }
-  let result = @traceveil.sanitize_har(source, source_name=cli.input, options~) catch {
+  let selection = match (cli.page_id, cli.entry_index) {
+    (Some(page_id), None) => @traceveil.TraceSelection::page(page_id)
+    (None, Some(entry_index)) => @traceveil.TraceSelection::entry(entry_index)
+    (None, None) => @traceveil.TraceSelection::All
+    _ => abort("--page and --entry cannot be used together")
+  }
+  let result = @traceveil.sanitize_har(
+    source,
+    source_name=cli.input,
+    options~,
+    selection~,
+  ) catch {
+    Failure(message) => abort(message)
     _ => abort("Input is not valid HAR 1.2 JSON: \{cli.input}")
   }
   match cli.command {
@@ -244,6 +300,7 @@ fn process(cli : Cli) -> Unit {
           println(
             "Checked \{result.entry_count()} HAR entries; found \{result.redaction_count()} sensitive item(s).",
           )
+          println("Selection: \{selection.description()}")
         }
       }
       if cli.strict && result.redaction_count() > 0 {
@@ -264,6 +321,7 @@ fn process(cli : Cli) -> Unit {
       println(
         "Sanitized \{result.entry_count()} HAR entries; redacted \{result.redaction_count()} sensitive item(s).",
       )
+      println("Selection: \{selection.description()}")
       println("HAR: \{output}")
       println("Report: \{report_path}")
     }
@@ -279,7 +337,7 @@ fn main {
     return
   }
   if all_args.length() == 2 && all_args[1] == "--version" {
-    println("TraceVeil 0.4.0")
+    println("TraceVeil 0.5.0")
     return
   }
   let args = if all_args.length() > 0 { all_args[1:].to_owned() } else { [] }

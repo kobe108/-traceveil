@@ -23,6 +23,13 @@ moon run cmd/main -- audit examples/sample.har `
   --max-findings 2 `
   --report $auditHtml
 
+$pageSafe = Join-Path $tmpDir "checkout.safe.har"
+$pageReport = Join-Path $tmpDir "checkout.report.md"
+moon run cmd/main -- redact examples/multi-page.har `
+  --page page_checkout `
+  --out $pageSafe `
+  --report $pageReport
+
 $forbidden = @(
   "tok_live_demo_123",
   "cookie-session-demo",
@@ -98,6 +105,19 @@ foreach ($value in $forbidden) {
   if ($html.Contains($value)) {
     throw "Sensitive sample value remained in HTML audit: $value"
   }
+}
+
+$pageText = Get-Content -Raw $pageSafe
+if (-not $pageText.Contains("page_checkout")) {
+  throw "Page selection removed the requested page"
+}
+foreach ($value in @("page_admin", "Admin console", "admin-secret", "admin_page")) {
+  if ($pageText.Contains($value)) {
+    throw "Page selection left unrelated content: $value"
+  }
+}
+if (-not (Get-Content -Raw $pageReport).Contains("Selection: ``page: page_checkout``")) {
+  throw "Page selection metadata is missing from the report"
 }
 
 Write-Host "TraceVeil smoke test passed."

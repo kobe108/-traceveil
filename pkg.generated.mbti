@@ -8,7 +8,7 @@ pub fn describe_sensitive_key(String, options? : RedactionOptions) -> FindingKin
 
 pub fn parse_rule_config(String) -> RuleConfig raise
 
-pub fn sanitize_har(String, source_name? : String, options? : RedactionOptions) -> RedactionResult raise
+pub fn sanitize_har(String, source_name? : String, options? : RedactionOptions, selection? : TraceSelection) -> RedactionResult raise
 
 pub fn sanitize_text(String, options? : RedactionOptions) -> String
 
@@ -80,6 +80,7 @@ pub struct RedactionResult {
   entry_count : Int
   redaction_count : Int
   source_name : String
+  selection : TraceSelection
 }
 pub fn RedactionResult::audit_html(Self, max_findings? : Int) -> String
 pub fn RedactionResult::audit_json(Self) -> String
@@ -93,6 +94,7 @@ pub fn RedactionResult::redaction_count(Self) -> Int
 pub fn RedactionResult::report(Self) -> String
 pub fn RedactionResult::sanitized_har(Self) -> String
 pub fn RedactionResult::sanitized_json(Self) -> Json
+pub fn RedactionResult::selection(Self) -> TraceSelection
 pub fn RedactionResult::source_name(Self) -> String
 
 pub struct RuleConfig {
@@ -123,6 +125,15 @@ pub fn Severity::not_equal(Self, Self) -> Bool
 pub fn Severity::output(Self, &Logger) -> Unit
 pub fn Severity::to_string(Self) -> String
 pub impl Show for Severity
+
+pub(all) enum TraceSelection {
+  All
+  Page(String)
+  Entry(Int)
+}
+pub fn TraceSelection::description(Self) -> String
+pub fn TraceSelection::entry(Int) -> Self
+pub fn TraceSelection::page(String) -> Self
 
 // Type aliases
 

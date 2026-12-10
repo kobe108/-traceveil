@@ -114,6 +114,33 @@ pub fn default_options() -> RedactionOptions {
 }
 
 ///|
+/// Select all HAR entries or minimize the trace to one page/entry.
+pub(all) enum TraceSelection {
+  All
+  Page(String)
+  Entry(Int)
+}
+
+///|
+pub fn TraceSelection::page(id : String) -> TraceSelection {
+  Page(id)
+}
+
+///|
+pub fn TraceSelection::entry(index : Int) -> TraceSelection {
+  Entry(index)
+}
+
+///|
+pub fn TraceSelection::description(self : TraceSelection) -> String {
+  match self {
+    All => "all"
+    Page(id) => "page: " + id
+    Entry(index) => "entry: " + index.to_string()
+  }
+}
+
+///|
 pub struct RedactionResult {
   sanitized_json : Json
   sanitized_har : String
@@ -122,6 +149,7 @@ pub struct RedactionResult {
   entry_count : Int
   redaction_count : Int
   source_name : String
+  selection : TraceSelection
 }
 
 ///|
@@ -165,6 +193,11 @@ pub fn RedactionResult::source_name(self : RedactionResult) -> String {
 }
 
 ///|
+pub fn RedactionResult::selection(self : RedactionResult) -> TraceSelection {
+  self.selection
+}
+
+///|
 pub fn RedactionResult::high_finding_count(self : RedactionResult) -> Int {
   self.findings.iter().filter(fn(finding) { finding.severity == High }).count()
 }
@@ -200,7 +233,7 @@ pub fn RedactionResult::audit_json(self : RedactionResult) -> String {
   }
   let tool = Map([])
   tool.set("name", Json::string("TraceVeil"))
-  tool.set("version", Json::string("0.4.0"))
+  tool.set("version", Json::string("0.5.0"))
   let summary = Map([])
   summary.set("entries", Json::number(self.entry_count.to_double()))
   summary.set("findings", Json::number(self.redaction_count.to_double()))
@@ -212,6 +245,7 @@ pub fn RedactionResult::audit_json(self : RedactionResult) -> String {
   root.set("schema_version", Json::number(1.0))
   root.set("tool", Json::object(tool))
   root.set("source", Json::string(self.source_name))
+  root.set("selection", Json::string(self.selection.description()))
   root.set("clean", Json::boolean(self.is_clean()))
   root.set("summary", Json::object(summary))
   root.set("findings", Json::array(findings))

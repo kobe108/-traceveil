@@ -98,9 +98,32 @@ Available body policies:
 |---|---|
 | `redact` | Parse JSON bodies, redact sensitive keys and identifiers, and retain structure |
 | `drop` | Replace request and response body text with `[REDACTED:body]` |
-| `keep` | Keep body text unchanged while still redacting HAR-level credential fields |
+| `keep` | Keep harmless body text while redacting explicit credential fields |
 
 Use `audit --strict` in CI when any finding should fail the job.
+
+### Select one page or entry
+
+Minimize the result to one HAR page:
+
+```bash
+moon run cmd/main -- redact examples/multi-page.har \
+  --page page_checkout \
+  --out checkout.safe.har
+```
+
+Select one zero-based entry:
+
+```bash
+moon run cmd/main -- audit examples/multi-page.har \
+  --entry 2 \
+  --format html \
+  --report admin-entry.html
+```
+
+`--page` and `--entry` are mutually exclusive. Selection happens before redaction, so unrelated entries and page metadata are removed from the result rather than merely hidden.
+
+See the checked-in [page-selection example](examples/multi-page.page-checkout.safe.har) and [report](examples/multi-page.page-checkout.report.md).
 
 ### JSON audit output
 
@@ -127,9 +150,10 @@ The schema includes:
   "schema_version": 1,
   "tool": {
     "name": "TraceVeil",
-    "version": "0.4.0"
+    "version": "0.5.0"
   },
   "source": "trace.har",
+  "selection": "all",
   "clean": false,
   "summary": {
     "entries": 1,
@@ -264,10 +288,11 @@ The current implementation includes:
 - Markdown audit reports
 - structured JSON audit reports for CI
 - bounded, script-free HTML audit reports
+- page-level and entry-level trace selection
 - automated tests covering the main redaction paths
 - a checked-in end-to-end HAR example and report
 
-The `0.4.0` release adds bounded HTML audit reports with escaping, CSP, and finding limits. The next steps are tracked in [docs/PROPOSAL.md](docs/PROPOSAL.md).
+The `0.5.0` release adds page and entry selection with pre-redaction data minimization. The next steps are tracked in [docs/PROPOSAL.md](docs/PROPOSAL.md).
 
 ## Development
 

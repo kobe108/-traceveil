@@ -47,6 +47,7 @@ TraceVeil does not attempt to replace those packages. Its contribution is the en
 - Markdown report suitable for GitHub
 - Reusable MoonBit library API
 - Deterministic example and automated tests
+- Page-level and entry-level trace selection
 
 ## Non-goals
 
@@ -64,6 +65,12 @@ TraceVeil does not attempt to replace those packages. Its contribution is the en
 - Validate against synthetic HAR fixtures.
 - Add CI formatting, warning-free checks, and tests.
 - Add real developer documentation and a contribution guide.
+
+### Focused trace selection
+
+- Select one page by HAR `pageref` or one zero-based entry index.
+- Remove unrelated entries and page metadata before redaction.
+- Record the selection in Markdown, JSON, and HTML reports.
 
 ### Configurable v0.2
 

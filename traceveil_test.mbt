@@ -153,6 +153,67 @@ test "html audit output is escaped, bounded, and secret-free" {
 }
 
 ///|
+test "page selection minimizes entries and page metadata" {
+  let source =
+    #|{"log":{"version":"1.2","creator":{"name":"test","version":"1"},"pages":[{"id":"page_a","title":"Page A"},{"id":"page_b","title":"Page B"}],"entries":[{"pageref":"page_a","request":{"url":"https://example.com/a?token=secret-a-1","headers":[],"queryString":[],"cookies":[],"headersSize":0,"bodySize":0},"response":{"status":200,"headers":[],"cookies":[],"content":{"mimeType":"text/plain","text":"A1"},"headersSize":0,"bodySize":2},"timings":{}},{"pageref":"page_a","request":{"url":"https://example.com/a2?token=secret-a-2","headers":[],"queryString":[],"cookies":[],"headersSize":0,"bodySize":0},"response":{"status":201,"headers":[],"cookies":[],"content":{"mimeType":"text/plain","text":"A2"},"headersSize":0,"bodySize":2},"timings":{}},{"pageref":"page_b","request":{"url":"https://example.com/b?token=secret-b","headers":[],"queryString":[],"cookies":[],"headersSize":0,"bodySize":0},"response":{"status":500,"headers":[],"cookies":[],"content":{"mimeType":"text/plain","text":"B"},"headersSize":0,"bodySize":1},"timings":{}}]}}
+  let result = @traceveil.sanitize_har(
+    source,
+    selection=@traceveil.TraceSelection::page("page_a"),
+  )
+  let output = result.sanitized_har()
+  assert_eq(result.entry_count(), 2)
+  assert_true(result.selection().description().contains("page_a"))
+  assert_true(output.contains("Page A"))
+  assert_false(output.contains("Page B"))
+  assert_false(output.contains("secret-a-1"))
+  assert_false(output.contains("secret-a-2"))
+  assert_false(output.contains("secret-b"))
+  assert_true(result.audit_json().contains("\"selection\": \"page: page_a\""))
+  assert_true(
+    result.audit_html().contains("Selection: <code>page: page_a</code>"),
+  )
+}
+
+///|
+test "entry selection removes unrelated entries and validates indexes" {
+  let source =
+    #|{"log":{"version":"1.2","pages":[{"id":"page_a","title":"Page A"},{"id":"page_b","title":"Page B"}],"entries":[{"pageref":"page_a","request":{"url":"https://example.com/a?token=secret-a","headers":[],"queryString":[],"cookies":[],"headersSize":0,"bodySize":0},"response":{"status":200,"headers":[],"cookies":[],"content":{"mimeType":"text/plain","text":"A"},"headersSize":0,"bodySize":1},"timings":{}},{"pageref":"page_b","request":{"url":"https://example.com/b?token=secret-b","headers":[],"queryString":[],"cookies":[],"headersSize":0,"bodySize":0},"response":{"status":500,"headers":[],"cookies":[],"content":{"mimeType":"text/plain","text":"B"},"headersSize":0,"bodySize":1},"timings":{}}]}}
+  let result = @traceveil.sanitize_har(
+    source,
+    selection=@traceveil.TraceSelection::entry(1),
+  )
+  let output = result.sanitized_har()
+  assert_eq(result.entry_count(), 1)
+  assert_false(output.contains("Page A"))
+  assert_true(output.contains("Page B"))
+  assert_false(output.contains("secret-a"))
+  assert_false(output.contains("secret-b"))
+  assert_true(result.report().contains("Selection: `entry: 1`"))
+
+  let mut entry_failed = false
+  ignore(
+    @traceveil.sanitize_har(
+      source,
+      selection=@traceveil.TraceSelection::entry(9),
+    ),
+  ) catch {
+    _ => entry_failed = true
+  }
+  assert_true(entry_failed)
+
+  let mut page_failed = false
+  ignore(
+    @traceveil.sanitize_har(
+      source,
+      selection=@traceveil.TraceSelection::page("missing"),
+    ),
+  ) catch {
+    _ => page_failed = true
+  }
+  assert_true(page_failed)
+}
+
+///|
 test "rule config parses custom fields and defaults" {
   let source =
     #|{"version":1,"sensitive_headers":["X-Company-Key"],"sensitive_query_keys":["customer_token"],"sensitive_body_keys":["account_number"],"allowed_keys":["trace_id"],"body_policy":"drop","redact_emails":false,"redact_ip_addresses":false}

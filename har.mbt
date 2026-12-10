@@ -29,6 +29,73 @@ fn object_get_string(object : Map[String, Json], key : String) -> String? {
 }
 
 ///|
+fn entry_page_ref(entry : Json) -> String? {
+  match entry {
+    Json::Object(object) => object_get_string(object, "pageref")
+    _ => None
+  }
+}
+
+///|
+fn page_id(page : Json) -> String? {
+  match page {
+    Json::Object(object) => object_get_string(object, "id")
+    _ => None
+  }
+}
+
+///|
+fn select_entries(
+  entries : Array[Json],
+  selection : TraceSelection,
+) -> (Array[Json], Array[String]) raise {
+  match selection {
+    All => (entries, [])
+    Entry(index) => {
+      if index < 0 || index >= entries.length() {
+        fail(
+          "TraceVeil entry index \{index} is out of range for \{entries.length()} entries",
+        )
+      }
+      let selected = [entries[index]]
+      let page_refs = match entry_page_ref(entries[index]) {
+        Some(id) => [id]
+        None => []
+      }
+      (selected, page_refs)
+    }
+    Page(id) => {
+      let selected = Array()
+      for entry in entries {
+        match entry_page_ref(entry) {
+          Some(page_ref) if page_ref == id => selected.push(entry)
+          _ => ()
+        }
+      }
+      if selected.is_empty() {
+        fail("TraceVeil found no HAR entries for page '\{id}'")
+      }
+      (selected, [id])
+    }
+  }
+}
+
+///|
+fn filtered_pages(
+  pages : Array[Json],
+  page_refs : Array[String],
+) -> Array[Json] {
+  let result = Array()
+  for page in pages {
+    match page_id(page) {
+      Some(id) => if page_refs.contains(id) { result.push(page) }
+      None => ()
+    }
+  }
+  result
+}
+
+///|
 fn append_path(path : String, segment : String) -> String {
   if path == "" {
     segment
@@ -348,6 +415,7 @@ fn render_report(
   findings : Array[Finding],
   entry_count : Int,
   source_name : String,
+  selection : TraceSelection,
 ) -> String {
   let high = findings
     .iter()
@@ -364,6 +432,9 @@ fn render_report(
   let out = StringBuilder()
   out.write_string("# TraceVeil privacy report\n\n")
   out.write_string("- Source: `\{sanitize_markdown(source_name)}`\n")
+  out.write_string(
+    "- Selection: `\{sanitize_markdown(selection.description())}`\n",
+  )
   out.write_string("- HAR entries: \{entry_count}\n")
   out.write_string("- Findings: \{findings.length()}\n")
   out.write_string("- Severity: \{high} high, \{medium} medium, \{low} low\n")
@@ -402,6 +473,7 @@ pub fn sanitize_har(
   source : String,
   source_name? : String = "trace.har",
   options? : RedactionOptions = default_options(),
+  selection? : TraceSelection = All,
 ) -> RedactionResult raise {
   let parsed = @json.parse(source)
   let root = match parsed {
@@ -416,18 +488,39 @@ pub fn sanitize_har(
     Some(Json::Array(entries)) => entries
     _ => fail("TraceVeil expected log.entries to be an array")
   }
-  let state = { findings: Array(), entry_count: entries.length(), }
-  let sanitized_log = redact_object(log, "log", state, options)
+  let (selected_entries, page_refs) = select_entries(entries, selection)
+  let selected_log = log.copy()
+  selected_log.set("entries", Json::array(selected_entries))
+  match selection {
+    All => ()
+    Page(_) | Entry(_) =>
+      match log.get("pages") {
+        Some(Json::Array(pages)) =>
+          selected_log.set(
+            "pages",
+            Json::array(filtered_pages(pages, page_refs)),
+          )
+        _ => ()
+      }
+  }
+  let state = { findings: Array(), entry_count: selected_entries.length(), }
+  let sanitized_log = redact_object(selected_log, "log", state, options)
   let sanitized_root = root.copy()
   sanitized_root.set("log", sanitized_log)
   let sanitized_json = Json::object(sanitized_root)
   {
     sanitized_json,
     sanitized_har: sanitized_json.stringify(indent=2),
-    report: render_report(state.findings, state.entry_count, source_name),
+    report: render_report(
+      state.findings,
+      state.entry_count,
+      source_name,
+      selection,
+    ),
     findings: state.findings,
     entry_count: state.entry_count,
     redaction_count: state.findings.length(),
     source_name,
+    selection,
   }
 }

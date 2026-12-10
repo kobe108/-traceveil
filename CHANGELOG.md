@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.5.0 - 2026-12-11
+
+- Added `--page <id>` and `--entry <index>` trace selection.
+- Added pre-redaction filtering so unselected entries and page metadata are removed.
+- Added selection metadata to Markdown, JSON, and HTML reports.
+- Added validation for missing pages and out-of-range entry indexes.
+- Improved CLI errors so selection failures are distinct from invalid HAR JSON.
+
 ## 0.4.0 - 2026-12-10
 
 - Added a self-contained HTML audit report.

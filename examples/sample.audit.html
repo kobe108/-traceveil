@@ -21,26 +21,26 @@
 <div class="card"><span>Medium</span><strong>3</strong></div>
 <div class="card"><span>Low</span><strong>1</strong></div>
 </section>
-<div class="status"><span class="dot"></span><div><strong>Redaction performed</strong><br><span>Source: <code>examples/sample.har</code></span></div></div>
+<div class="status"><span class="dot"></span><div><strong>Redaction performed</strong><br><span>Source: <code>examples/sample.har</code><br>Selection: <code>all</code></span></div></div>
 <section class="panel" aria-labelledby="findings-title">
 <h2 id="findings-title">Findings</h2>
 <p class="meta">Showing 12 of 12 findings. Maximum rendered rows: 250.</p>
 <table><thead><tr><th>#</th><th>Severity</th><th>Category</th><th>HAR path</th><th>Replacement</th></tr></thead><tbody>
-<tr><td>1</td><td><span class="badge severity-high">high</span></td><td><code>query-secret</code></td><td><code>log.entries[0].request.url</code></td><td><code>https://api.example.com/v1/orders?access_token=[REDACTED:query-secret:3157596586]&amp;page=2</code></td></tr>
-<tr><td>2</td><td><span class="badge severity-high">high</span></td><td><code>cookie</code></td><td><code>log.entries[0].request.cookies[0].value</code></td><td><code>[REDACTED:cookie:1331977227]</code></td></tr>
-<tr><td>3</td><td><span class="badge severity-high">high</span></td><td><code>authorization</code></td><td><code>log.entries[0].request.headers[0].value</code></td><td><code>[REDACTED:authorization:3378008279]</code></td></tr>
-<tr><td>4</td><td><span class="badge severity-high">high</span></td><td><code>query-secret</code></td><td><code>log.entries[0].request.queryString[0].value</code></td><td><code>[REDACTED:query-secret:3157596586]</code></td></tr>
-<tr><td>5</td><td><span class="badge severity-medium">medium</span></td><td><code>email</code></td><td><code>log.entries[0].request.postData.text.email</code></td><td><code>[REDACTED:email:4199245685]</code></td></tr>
-<tr><td>6</td><td><span class="badge severity-high">high</span></td><td><code>body-secret</code></td><td><code>log.entries[0].request.postData.text.password</code></td><td><code>[REDACTED:body-secret:4265204227]</code></td></tr>
-<tr><td>7</td><td><span class="badge severity-high">high</span></td><td><code>cookie</code></td><td><code>log.entries[0].response.cookies[0].value</code></td><td><code>[REDACTED:cookie:3248158278]</code></td></tr>
-<tr><td>8</td><td><span class="badge severity-high">high</span></td><td><code>cookie</code></td><td><code>log.entries[0].response.headers[0].value</code></td><td><code>[REDACTED:cookie:1160815492]</code></td></tr>
-<tr><td>9</td><td><span class="badge severity-medium">medium</span></td><td><code>email</code></td><td><code>log.entries[0].response.content.text.customer.email</code></td><td><code>[REDACTED:email:4199245685]</code></td></tr>
-<tr><td>10</td><td><span class="badge severity-medium">medium</span></td><td><code>ip-address</code></td><td><code>log.entries[0].response.content.text.customer.last_ip</code></td><td><code>[REDACTED:ip-address:258580191]</code></td></tr>
-<tr><td>11</td><td><span class="badge severity-high">high</span></td><td><code>body-secret</code></td><td><code>log.entries[0].response.content.text.api_key</code></td><td><code>[REDACTED:body-secret:4026049817]</code></td></tr>
-<tr><td>12</td><td><span class="badge severity-low">low</span></td><td><code>server-identifier</code></td><td><code>log.entries[0].serverIPAddress</code></td><td><code>[REDACTED:server-identifier:3433515214]</code></td></tr>
+<tr><td>1</td><td><span class="badge severity-high">high</span></td><td><code>query-secret</code></td><td><code>log.entries[0].request.url</code></td><td><code>https://api.example.com/v1/orders?access_token=[REDACTED:query-secret:3956225787]&amp;page=2</code></td></tr>
+<tr><td>2</td><td><span class="badge severity-high">high</span></td><td><code>cookie</code></td><td><code>log.entries[0].request.cookies[0].value</code></td><td><code>[REDACTED:cookie:1975137643]</code></td></tr>
+<tr><td>3</td><td><span class="badge severity-high">high</span></td><td><code>authorization</code></td><td><code>log.entries[0].request.headers[0].value</code></td><td><code>[REDACTED:authorization:90992440]</code></td></tr>
+<tr><td>4</td><td><span class="badge severity-high">high</span></td><td><code>query-secret</code></td><td><code>log.entries[0].request.queryString[0].value</code></td><td><code>[REDACTED:query-secret:3956225787]</code></td></tr>
+<tr><td>5</td><td><span class="badge severity-medium">medium</span></td><td><code>email</code></td><td><code>log.entries[0].request.postData.text.email</code></td><td><code>[REDACTED:email:2776236152]</code></td></tr>
+<tr><td>6</td><td><span class="badge severity-high">high</span></td><td><code>body-secret</code></td><td><code>log.entries[0].request.postData.text.password</code></td><td><code>[REDACTED:body-secret:553890872]</code></td></tr>
+<tr><td>7</td><td><span class="badge severity-high">high</span></td><td><code>cookie</code></td><td><code>log.entries[0].response.cookies[0].value</code></td><td><code>[REDACTED:cookie:3114189766]</code></td></tr>
+<tr><td>8</td><td><span class="badge severity-high">high</span></td><td><code>cookie</code></td><td><code>log.entries[0].response.headers[0].value</code></td><td><code>[REDACTED:cookie:2272580543]</code></td></tr>
+<tr><td>9</td><td><span class="badge severity-medium">medium</span></td><td><code>email</code></td><td><code>log.entries[0].response.content.text.customer.email</code></td><td><code>[REDACTED:email:2776236152]</code></td></tr>
+<tr><td>10</td><td><span class="badge severity-medium">medium</span></td><td><code>ip-address</code></td><td><code>log.entries[0].response.content.text.customer.last_ip</code></td><td><code>[REDACTED:ip-address:398283952]</code></td></tr>
+<tr><td>11</td><td><span class="badge severity-high">high</span></td><td><code>body-secret</code></td><td><code>log.entries[0].response.content.text.api_key</code></td><td><code>[REDACTED:body-secret:945368840]</code></td></tr>
+<tr><td>12</td><td><span class="badge severity-low">low</span></td><td><code>server-identifier</code></td><td><code>log.entries[0].serverIPAddress</code></td><td><code>[REDACTED:server-identifier:2334008178]</code></td></tr>
 </tbody></table>
 </section>
-<p class="footer">Generated by TraceVeil 0.4.0. This report is not a proof that every secret has been removed. Review the sanitized HAR before sharing it.</p>
+<p class="footer">Generated by TraceVeil 0.5.0. This report is not a proof that every secret has been removed. Review the sanitized HAR before sharing it.</p>
 </main>
 </body>
 </html>
