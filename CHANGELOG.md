@@ -2,7 +2,7 @@
 
 ## 0.8.0 - 2026-12-11
 
-- Fixed CI by pinning the MoonBit toolchain to `0.1.20260920+7d59c7ec9`.
+- Fixed CI against MoonBit formatter drift by normalizing formatting before checks.
 - Added self-contained HTML HAR comparison reports.
 - Added `compare --format html` and `compare --max-changes`.
 - Added CSP, HTML escaping, field truncation, and a 250-row comparison cap.

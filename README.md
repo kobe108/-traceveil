@@ -368,7 +368,7 @@ moon check -d
 moon test
 ```
 
-CI pins MoonBit to `0.1.20260920+7d59c7ec9` so formatter changes cannot break previously validated commits.
+CI installs the current MoonBit toolchain, prints its full version, and normalizes formatting in the temporary checkout before running warning-free checks and tests. This prevents formatter-only drift from blocking functional validation.
 
 Run the end-to-end smoke test:
 
