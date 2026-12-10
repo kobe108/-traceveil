@@ -433,7 +433,7 @@ pub fn TraceComparison::json(self : TraceComparison) -> String {
   }
   let tool = Map([])
   tool.set("name", Json::string("TraceVeil"))
-  tool.set("version", Json::string("0.7.0"))
+  tool.set("version", Json::string("0.8.0"))
   let summary = Map([])
   summary.set(
     "baseline_entries",
@@ -518,5 +518,129 @@ pub fn TraceComparison::report(self : TraceComparison) -> String {
       "\n> Request matching uses method, host, and path without query parameters. Duration changes are reported when the absolute difference is at least 20 ms and 20% of the baseline.\n",
     )
   }
+  out.to_string()
+}
+
+///|
+let comparison_default_changes = 100
+
+///|
+let comparison_hard_change_limit = 250
+
+///|
+/// Render a self-contained HTML comparison report.
+pub fn TraceComparison::html(
+  self : TraceComparison,
+  max_changes? : Int = comparison_default_changes,
+) -> String {
+  let limit = if max_changes < 0 {
+    0
+  } else if max_changes > comparison_hard_change_limit {
+    comparison_hard_change_limit
+  } else {
+    max_changes
+  }
+  let displayed = if self.changes.length() < limit {
+    self.changes.length()
+  } else {
+    limit
+  }
+  let out = StringBuilder()
+  out.write_string(
+    "<!doctype html>\n<html lang=\"en\">\n<head>\n<meta charset=\"utf-8\">\n",
+  )
+  out.write_string(
+    "<meta name=\"viewport\" content=\"width=device-width,initial-scale=1\">\n",
+  )
+  out.write_string(
+    "<meta http-equiv=\"Content-Security-Policy\" content=\"default-src 'none'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'\">\n",
+  )
+  out.write_string("<title>TraceVeil HAR comparison</title>\n<style>\n")
+  out.write_string(
+    ":root{color-scheme:light dark;--bg:#f4f6fb;--panel:#fff;--text:#13203a;--muted:#66708a;--line:#dfe4ef;--accent:#6436d8;--danger:#b42318;--ok:#176b3a}@media(prefers-color-scheme:dark){:root{--bg:#10131c;--panel:#181d2a;--text:#edf0f7;--muted:#aab2c5;--line:#30384b;--accent:#a98cff;--danger:#ff8b80;--ok:#70d89b}}*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--text);font:15px/1.55 ui-sans-serif,system-ui,-apple-system,Segoe UI,sans-serif}.wrap{max-width:1180px;margin:0 auto;padding:36px 20px 56px}.eyebrow{color:var(--accent);font-size:12px;font-weight:800;letter-spacing:.14em}h1{font-size:clamp(30px,5vw,52px);line-height:1.05;margin:8px 0 12px}.lead{max-width:760px;color:var(--muted);margin:0}.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(145px,1fr));gap:14px;margin:28px 0}.card,.panel{background:var(--panel);border:1px solid var(--line);border-radius:16px;box-shadow:0 12px 32px #18213d0d}.card{padding:18px}.card span{display:block;color:var(--muted);font-size:12px;text-transform:uppercase;letter-spacing:.08em}.card strong{display:block;font-size:30px;margin-top:4px}.panel{padding:22px;overflow:auto}.meta{color:var(--muted);margin:0 0 18px}.result{display:inline-block;padding:5px 10px;border-radius:999px;font-weight:800}.changed{color:var(--danger);border:1px solid currentColor}.identical{color:var(--ok);border:1px solid currentColor}table{border-collapse:collapse;width:100%;min-width:900px}th,td{padding:11px 10px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}th{color:var(--muted);font-size:12px;letter-spacing:.06em;text-transform:uppercase}code{font:12px/1.45 ui-monospace,SFMono-Regular,Consolas,monospace;overflow-wrap:anywhere}.kind{font-weight:700}.footer{margin-top:18px;color:var(--muted);font-size:12px}@media(max-width:650px){.wrap{padding:22px 12px 40px}.panel{padding:14px}}\n",
+  )
+  out.write_string("</style>\n</head>\n<body>\n<main class=\"wrap\">\n")
+  out.write_string(
+    "<div class=\"eyebrow\">TRACEVEIL · HAR REGRESSION REPORT</div>\n",
+  )
+  out.write_string("<h1>Network trace comparison</h1>\n")
+  let result_label = if self.is_identical() { "Identical" } else { "Changed" }
+  let result_class = if self.is_identical() { "identical" } else { "changed" }
+  out.write_string(
+    "<p class=\"lead\">Semantic request comparison by method, host, path, status, and timing.</p>\n<div class=\"grid\">\n",
+  )
+  out.write_string(
+    "<div class=\"card\"><span>Baseline</span><strong>\{self.baseline_entries}</strong></div>\n",
+  )
+  out.write_string(
+    "<div class=\"card\"><span>Candidate</span><strong>\{self.candidate_entries}</strong></div>\n",
+  )
+  out.write_string(
+    "<div class=\"card\"><span>Changes</span><strong>\{self.change_count()}</strong></div>\n",
+  )
+  out.write_string(
+    "<div class=\"card\"><span>Result</span><strong class=\"result \{result_class}\">\{result_label}</strong></div>\n",
+  )
+  out.write_string("</div>\n<section class=\"panel\">\n")
+  out.write_string(
+    "<p class=\"meta\"><strong>Baseline:</strong> <code>\{html_escape_limited(self.baseline_name, html_source_limit)}</code><br><strong>Candidate:</strong> <code>\{html_escape_limited(self.candidate_name, html_source_limit)}</code></p>\n",
+  )
+  if self.changes.is_empty() {
+    out.write_string(
+      "<p>No endpoint, status, or significant duration changes were found.</p>\n",
+    )
+  } else {
+    out.write_string(
+      "<p class=\"meta\">Showing \{displayed} of \{self.changes.length()} changes. Maximum rendered rows: \{comparison_hard_change_limit}.</p>\n",
+    )
+    out.write_string(
+      "<table><thead><tr><th>Change</th><th>Method</th><th>Host</th><th>Path</th><th>Status</th><th>Time</th></tr></thead><tbody>\n",
+    )
+    let mut shown = 0
+    for change in self.changes {
+      if shown >= limit {
+        break
+      }
+      out.write_string("<tr><td class=\"kind\">")
+      out.write_string(html_escape_limited(change.kind.to_string(), 80))
+      out.write_string("</td><td><code>")
+      out.write_string(html_escape_limited(change.http_method, 20))
+      out.write_string("</code></td><td><code>")
+      out.write_string(html_escape_limited(change.host, html_path_limit))
+      out.write_string("</code></td><td><code>")
+      out.write_string(html_escape_limited(change.path, html_replacement_limit))
+      out.write_string("</code></td><td>")
+      out.write_string(
+        html_escape_limited(
+          format_optional_int(change.baseline_status) +
+          " → " +
+          format_optional_int(change.candidate_status),
+          80,
+        ),
+      )
+      out.write_string("</td><td>")
+      out.write_string(
+        html_escape_limited(
+          format_optional_double(change.baseline_time) +
+          " → " +
+          format_optional_double(change.candidate_time),
+          80,
+        ),
+      )
+      out.write_string("</td></tr>\n")
+      shown += 1
+    }
+    out.write_string("</tbody></table>\n")
+    if displayed < self.changes.length() {
+      out.write_string(
+        "<p class=\"meta\">Additional changes are omitted to keep this report bounded. Use JSON output for the complete result.</p>\n",
+      )
+    }
+  }
+  out.write_string("</section>\n")
+  out.write_string(
+    "<p class=\"footer\">Generated by TraceVeil 0.8.0. Query parameters and header values are excluded from this report.</p>\n",
+  )
+  out.write_string("</main>\n</body>\n</html>\n")
   out.to_string()
 }

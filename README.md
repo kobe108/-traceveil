@@ -167,6 +167,15 @@ moon run cmd/main -- compare baseline.safe.har candidate.safe.har \
   --strict
 ```
 
+Create a bounded HTML report:
+
+```bash
+moon run cmd/main -- compare baseline.safe.har candidate.safe.har \
+  --format html \
+  --max-changes 25 \
+  --report comparison.html
+```
+
 The comparison:
 
 - matches requests by HTTP method, host, and path;
@@ -176,7 +185,9 @@ The comparison:
 - reports duration changes of at least 20 ms and 20% of baseline;
 - exits non-zero with `--strict` when any change is present.
 
-See the checked-in [comparison report](examples/compare.report.md) and [JSON comparison](examples/compare.report.json).
+The HTML renderer is self-contained, uses a restrictive Content Security Policy, escapes all displayed fields, and caps output at 250 rows.
+
+See the checked-in [comparison report](examples/compare.report.md), [JSON comparison](examples/compare.report.json), and [HTML comparison](examples/compare.report.html).
 
 ### JSON audit output
 
@@ -203,7 +214,7 @@ The schema includes:
   "schema_version": 1,
   "tool": {
     "name": "TraceVeil",
-    "version": "0.7.0"
+    "version": "0.8.0"
   },
   "source": "trace.har",
   "selection": "all",
@@ -347,7 +358,7 @@ The current implementation includes:
 - automated tests covering the main redaction paths
 - a checked-in end-to-end HAR example and report
 
-The `0.7.0` release adds HAR regression comparison with text/JSON reports and a strict CI mode. The next steps are tracked in [docs/PROPOSAL.md](docs/PROPOSAL.md).
+The `0.8.0` release adds bounded HTML comparison reports and pins CI to the tested MoonBit toolchain. The next steps are tracked in [docs/PROPOSAL.md](docs/PROPOSAL.md).
 
 ## Development
 
@@ -356,6 +367,8 @@ moon fmt --check
 moon check -d
 moon test
 ```
+
+CI pins MoonBit to `0.1.20260920+7d59c7ec9` so formatter changes cannot break previously validated commits.
 
 Run the end-to-end smoke test:
 

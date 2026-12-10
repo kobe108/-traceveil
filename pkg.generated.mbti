@@ -177,6 +177,7 @@ pub fn TraceComparison::candidate_name(Self) -> String
 pub fn TraceComparison::change_count(Self) -> Int
 pub fn TraceComparison::changes(Self) -> Array[TraceChange]
 pub fn TraceComparison::duration_change_count(Self) -> Int
+pub fn TraceComparison::html(Self, max_changes? : Int) -> String
 pub fn TraceComparison::is_identical(Self) -> Bool
 pub fn TraceComparison::json(Self) -> String
 pub fn TraceComparison::removed_count(Self) -> Int

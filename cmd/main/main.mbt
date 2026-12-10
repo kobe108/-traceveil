@@ -13,7 +13,8 @@ fn help_text() -> String {
   "                          [--format text|json] [--report <path>]\n" +
   "                          [--page <id> | --entry <index>]\n" +
   "  traceveil compare <baseline.har> <candidate.har>\n" +
-  "                          [--format text|json] [--report <path>] [--strict]\n" +
+  "                          [--format text|json|html]\n" +
+  "                          [--max-changes <0-250>] [--report <path>] [--strict]\n" +
   "  traceveil --help\n" +
   "  traceveil --version\n\n" +
   "Body policies:\n" +
@@ -37,6 +38,8 @@ struct Cli {
   mut audit_format : AuditFormat
   mut max_findings : Int
   mut max_findings_set : Bool
+  mut max_changes : Int
+  mut max_changes_set : Bool
   mut page_id : String?
   mut entry_index : Int?
   mut strict : Bool
@@ -106,6 +109,24 @@ fn parse_entry_index(value : String) -> Int raise {
 }
 
 ///|
+fn parse_max_changes(value : String) -> Int raise {
+  if value.is_empty() {
+    fail("--max-changes requires a non-negative integer")
+  }
+  let mut result = 0
+  for char in value {
+    if char < '0' || char > '9' {
+      fail("--max-changes must be an integer between 0 and 250")
+    }
+    result = result * 10 + (char.to_int() - '0'.to_int())
+    if result > 250 {
+      fail("--max-changes must be between 0 and 250")
+    }
+  }
+  result
+}
+
+///|
 fn parse_cli(args : Array[String]) -> Cli raise {
   if args.length() < 2 {
     fail(help_text())
@@ -132,6 +153,8 @@ fn parse_cli(args : Array[String]) -> Cli raise {
     audit_format: Text,
     max_findings: 100,
     max_findings_set: false,
+    max_changes: 100,
+    max_changes_set: false,
     page_id: None,
     entry_index: None,
     strict: false,
@@ -187,6 +210,14 @@ fn parse_cli(args : Array[String]) -> Cli raise {
         cli.max_findings_set = true
         index += 2
       }
+      "--max-changes" => {
+        if index + 1 >= args.length() {
+          fail("Missing value after --max-changes")
+        }
+        cli.max_changes = parse_max_changes(args[index + 1])
+        cli.max_changes_set = true
+        index += 2
+      }
       "--page" => {
         if index + 1 >= args.length() {
           fail("Missing id after --page")
@@ -226,8 +257,7 @@ fn parse_cli(args : Array[String]) -> Cli raise {
       }
     "compare" =>
       match cli.audit_format {
-        Html => fail("HTML format is not available for the compare command")
-        Text | Json => ()
+        Text | Json | Html => ()
       }
     _ => ()
   }
@@ -239,6 +269,17 @@ fn parse_cli(args : Array[String]) -> Cli raise {
           _ => fail("--max-findings is only available with --format html")
         }
       _ => fail("--max-findings is only available for HTML audit output")
+    }
+  }
+  if cli.max_changes_set {
+    match command {
+      "compare" =>
+        match cli.audit_format {
+          Html => ()
+          _ =>
+            fail("--max-changes is only available with compare --format html")
+        }
+      _ => fail("--max-changes is only available for HTML comparisons")
     }
   }
   match (cli.page_id, cli.entry_index) {
@@ -325,7 +366,16 @@ fn process_compare(cli : Cli) -> Unit {
         "Compared \{comparison.baseline_entries()} baseline entries with \{comparison.candidate_entries()} candidate entries; changes: \{comparison.change_count()}.",
       )
     }
-    Html => abort("HTML format is not available for compare")
+    Html => {
+      let output = comparison.html(max_changes=cli.max_changes)
+      match cli.report_path {
+        Some(path) => {
+          write_text(path, output, "HTML comparison report")
+          println("TraceVeil HTML comparison report written to \{path}")
+        }
+        None => println(output)
+      }
+    }
   }
   if cli.strict && !comparison.is_identical() {
     abort("Strict comparison failed: trace behavior changed")
@@ -477,7 +527,7 @@ fn main {
     return
   }
   if all_args.length() == 2 && all_args[1] == "--version" {
-    println("TraceVeil 0.7.0")
+    println("TraceVeil 0.8.0")
     return
   }
   let args = if all_args.length() > 0 { all_args[1:].to_owned() } else { [] }

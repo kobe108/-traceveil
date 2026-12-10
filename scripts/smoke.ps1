@@ -33,6 +33,7 @@ if ($LASTEXITCODE -ne 0) {
 
 $comparisonJson = Join-Path $tmpDir "comparison.json"
 $comparisonReport = Join-Path $tmpDir "comparison.md"
+$comparisonHtml = Join-Path $tmpDir "comparison.html"
 moon run cmd/main -- compare `
   examples/compare-baseline.har `
   examples/compare-candidate.har `
@@ -47,6 +48,15 @@ moon run cmd/main -- compare `
   --report $comparisonReport
 if ($LASTEXITCODE -ne 0) {
   throw "Text comparison failed"
+}
+moon run cmd/main -- compare `
+  examples/compare-baseline.har `
+  examples/compare-candidate.har `
+  --format html `
+  --max-changes 2 `
+  --report $comparisonHtml
+if ($LASTEXITCODE -ne 0) {
+  throw "HTML comparison failed"
 }
 
 $pageSafe = Join-Path $tmpDir "checkout.safe.har"
@@ -163,6 +173,17 @@ $comparisonText = Get-Content -Raw $comparisonReport
 if ($comparisonText.Contains("baseline-demo-token") -or
     $comparisonText.Contains("candidate-demo-token")) {
   throw "Comparison report exposed a query token"
+}
+$comparisonHtmlText = Get-Content -Raw $comparisonHtml
+if (-not $comparisonHtmlText.Contains("Showing 2 of 4 changes")) {
+  throw "HTML comparison limit was not applied"
+}
+if (-not $comparisonHtmlText.Contains("Content-Security-Policy")) {
+  throw "HTML comparison CSP is missing"
+}
+if ($comparisonHtmlText.Contains("baseline-demo-token") -or
+    $comparisonHtmlText.Contains("candidate-demo-token")) {
+  throw "HTML comparison exposed a query token"
 }
 
 $previousErrorAction = $ErrorActionPreference

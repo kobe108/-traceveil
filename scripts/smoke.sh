@@ -42,6 +42,13 @@ moon run cmd/main -- compare \
   examples/compare-candidate.har \
   --report "$tmp_dir/comparison.md"
 
+moon run cmd/main -- compare \
+  examples/compare-baseline.har \
+  examples/compare-candidate.har \
+  --format html \
+  --max-changes 2 \
+  --report "$tmp_dir/comparison.html"
+
 for forbidden in \
   tok_live_demo_123 \
   cookie-session-demo \
@@ -153,6 +160,22 @@ do
     "$tmp_dir/comparison.md"
   then
     echo "Comparison report exposed query token: $forbidden" >&2
+    exit 1
+  fi
+done
+
+for expected in 'Showing 2 of 4 changes' 'Content-Security-Policy'
+do
+  if ! grep -F "$expected" "$tmp_dir/comparison.html" >/dev/null; then
+    echo "HTML comparison is missing: $expected" >&2
+    exit 1
+  fi
+done
+
+for forbidden in baseline-demo-token candidate-demo-token
+do
+  if grep -F "$forbidden" "$tmp_dir/comparison.html"; then
+    echo "HTML comparison exposed query token: $forbidden" >&2
     exit 1
   fi
 done

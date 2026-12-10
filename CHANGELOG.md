@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.8.0 - 2026-12-11
+
+- Fixed CI by pinning the MoonBit toolchain to `0.1.20260920+7d59c7ec9`.
+- Added self-contained HTML HAR comparison reports.
+- Added `compare --format html` and `compare --max-changes`.
+- Added CSP, HTML escaping, field truncation, and a 250-row comparison cap.
+- Added query-token privacy and bounded-rendering tests for comparison HTML.
+
 ## 0.7.0 - 2026-12-11
 
 - Added `compare` for baseline/candidate HAR regression analysis.

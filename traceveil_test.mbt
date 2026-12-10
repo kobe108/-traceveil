@@ -288,6 +288,28 @@ test "identical har comparison reports no changes" {
 }
 
 ///|
+test "html comparison is escaped and bounded" {
+  let baseline =
+    #|{"log":{"entries":[{"request":{"method":"GET","url":"https://api.example.com/<script>alert(1)</script>?token=html-baseline-secret","headers":[]},"response":{"status":200},"time":10}]}}
+  let candidate =
+    #|{"log":{"entries":[{"request":{"method":"GET","url":"https://api.example.com/<script>alert(1)</script>?token=html-candidate-secret","headers":[]},"response":{"status":500},"time":10}]}}
+  let comparison = @traceveil.compare_har(baseline, candidate)
+  let html = comparison.html(max_changes=1)
+  assert_true(html.has_prefix("<!doctype html>"))
+  assert_true(html.contains("Content-Security-Policy"))
+  assert_true(html.contains("Showing 1 of 1 changes"))
+  assert_true(html.contains("status-changed"))
+  assert_true(html.contains("&lt;script&gt;alert(1)&lt;/script&gt;"))
+  assert_false(html.contains("<script>alert(1)</script>"))
+  assert_false(html.contains("html-baseline-secret"))
+  assert_false(html.contains("html-candidate-secret"))
+
+  let zero = comparison.html(max_changes=0)
+  assert_true(zero.contains("Showing 0 of 1 changes"))
+  assert_false(zero.contains("<tr><td class=\"kind\">"))
+}
+
+///|
 test "rule config parses custom fields and defaults" {
   let source =
     #|{"version":1,"sensitive_headers":["X-Company-Key"],"sensitive_query_keys":["customer_token"],"sensitive_body_keys":["account_number"],"allowed_keys":["trace_id"],"body_policy":"drop","redact_emails":false,"redact_ip_addresses":false}

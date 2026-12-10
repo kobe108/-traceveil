@@ -82,7 +82,7 @@ TraceVeil does not attempt to replace those packages. Its contribution is the en
 
 - Compare sanitized traces by method, host, and path.
 - Detect added/removed requests, status changes, and significant timing changes.
-- Provide text/JSON reports and a strict CI gate.
+- Provide text/JSON/HTML reports and a strict CI gate.
 
 ### Configurable v0.2
 
