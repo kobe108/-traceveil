@@ -27,6 +27,10 @@ moon run cmd/main -- redact examples/multi-page.har \
   --out "$tmp_dir/checkout.safe.har" \
   --report "$tmp_dir/checkout.report.md"
 
+moon run cmd/main -- verify "$tmp_dir/sample.safe.har" \
+  --format json \
+  --report "$tmp_dir/sample.verification.json"
+
 for forbidden in \
   tok_live_demo_123 \
   cookie-session-demo \
@@ -107,6 +111,19 @@ if ! grep -F 'Selection: `page: page_checkout`' \
   "$tmp_dir/checkout.report.md" >/dev/null
 then
   echo 'Page selection metadata is missing from the report' >&2
+  exit 1
+fi
+
+for expected in '"clean": true' '"findings": 0'
+do
+  if ! grep -F "$expected" "$tmp_dir/sample.verification.json" >/dev/null; then
+    echo "Verification report is invalid: $expected" >&2
+    exit 1
+  fi
+done
+
+if moon run cmd/main -- verify examples/sample.har >/dev/null 2>&1; then
+  echo "Verification accepted an unsafe trace" >&2
   exit 1
 fi
 

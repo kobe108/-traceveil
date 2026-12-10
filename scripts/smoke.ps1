@@ -23,6 +23,14 @@ moon run cmd/main -- audit examples/sample.har `
   --max-findings 2 `
   --report $auditHtml
 
+$verificationJson = Join-Path $tmpDir "sample.verification.json"
+moon run cmd/main -- verify (Join-Path $tmpDir "sample.safe.har") `
+  --format json `
+  --report $verificationJson
+if ($LASTEXITCODE -ne 0) {
+  throw "Verification failed for a sanitized trace"
+}
+
 $pageSafe = Join-Path $tmpDir "checkout.safe.har"
 $pageReport = Join-Path $tmpDir "checkout.report.md"
 moon run cmd/main -- redact examples/multi-page.har `
@@ -118,6 +126,20 @@ foreach ($value in @("page_admin", "Admin console", "admin-secret", "admin_page"
 }
 if (-not (Get-Content -Raw $pageReport).Contains("Selection: ``page: page_checkout``")) {
   throw "Page selection metadata is missing from the report"
+}
+
+$verification = Get-Content -Raw $verificationJson | ConvertFrom-Json
+if ($verification.clean -ne $true -or $verification.summary.findings -ne 0) {
+  throw "Verification report is not clean"
+}
+
+$previousErrorAction = $ErrorActionPreference
+$ErrorActionPreference = "Continue"
+moon run cmd/main -- verify examples/sample.har 2>$null | Out-Null
+$unsafeVerificationCode = $LASTEXITCODE
+$ErrorActionPreference = $previousErrorAction
+if ($unsafeVerificationCode -eq 0) {
+  throw "Verification accepted an unsafe trace"
 }
 
 Write-Host "TraceVeil smoke test passed."

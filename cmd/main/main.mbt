@@ -9,6 +9,9 @@ fn help_text() -> String {
   "  traceveil redact <input.har> --out <safe.har> [--report <path.md>]\n" +
   "                          [--config <rules.json>] [--body redact|drop|keep]\n" +
   "                          [--page <id> | --entry <index>]\n" +
+  "  traceveil verify <safe.har> [--config <rules.json>]\n" +
+  "                          [--format text|json] [--report <path>]\n" +
+  "                          [--page <id> | --entry <index>]\n" +
   "  traceveil --help\n" +
   "  traceveil --version\n\n" +
   "Body policies:\n" +
@@ -196,17 +199,29 @@ fn parse_cli(args : Array[String]) -> Cli raise {
       unknown => fail("Unknown option: \{unknown}\n\n\{help_text()}")
     }
   }
-  if command != "audit" {
-    match cli.audit_format {
-      Json => fail("JSON audit format is only available for the audit command")
-      Html => fail("HTML audit format is only available for the audit command")
-      Text => ()
-    }
+  match command {
+    "audit" => ()
+    "verify" =>
+      match cli.audit_format {
+        Html => fail("HTML format is not available for the verify command")
+        Text | Json => ()
+      }
+    "redact" =>
+      match cli.audit_format {
+        Json => fail("JSON format is not available for the redact command")
+        Html => fail("HTML format is not available for the redact command")
+        Text => ()
+      }
+    _ => ()
   }
   if cli.max_findings_set {
-    match cli.audit_format {
-      Html => ()
-      _ => fail("--max-findings is only available with --format html")
+    match command {
+      "audit" =>
+        match cli.audit_format {
+          Html => ()
+          _ => fail("--max-findings is only available with --format html")
+        }
+      _ => fail("--max-findings is only available for HTML audit output")
     }
   }
   match (cli.page_id, cli.entry_index) {
@@ -257,12 +272,18 @@ fn process(cli : Cli) -> Unit {
     (None, None) => @traceveil.TraceSelection::All
     _ => abort("--page and --entry cannot be used together")
   }
-  let result = @traceveil.sanitize_har(
-    source,
-    source_name=cli.input,
-    options~,
-    selection~,
-  ) catch {
+  let result = try {
+    if cli.command == "verify" {
+      @traceveil.verify_har(source, source_name=cli.input, options~, selection~)
+    } else {
+      @traceveil.sanitize_har(
+        source,
+        source_name=cli.input,
+        options~,
+        selection~,
+      )
+    }
+  } catch {
     Failure(message) => abort(message)
     _ => abort("Input is not valid HAR 1.2 JSON: \{cli.input}")
   }
@@ -307,6 +328,39 @@ fn process(cli : Cli) -> Unit {
         abort("Strict audit failed: redaction is required")
       }
     }
+    "verify" => {
+      let clean = result.is_clean()
+      match cli.audit_format {
+        Json => {
+          let output = result.audit_json()
+          match cli.report_path {
+            Some(path) => {
+              write_text(path, output, "JSON verification report")
+              println("TraceVeil JSON verification report written to \{path}")
+            }
+            None => println(output)
+          }
+        }
+        Text => {
+          let output = result.verification_report()
+          match cli.report_path {
+            Some(path) => {
+              write_text(path, output, "verification report")
+              println("TraceVeil verification report written to \{path}")
+            }
+            None => println(output)
+          }
+          println(
+            "Verified \{result.entry_count()} HAR entries; residual findings: \{result.redaction_count()}.",
+          )
+          println("Selection: \{selection.description()}")
+        }
+        Html => ()
+      }
+      if !clean {
+        abort("TraceVeil verification failed: sensitive values remain")
+      }
+    }
     "redact" => {
       let output = match cli.output {
         Some(path) => path
@@ -337,7 +391,7 @@ fn main {
     return
   }
   if all_args.length() == 2 && all_args[1] == "--version" {
-    println("TraceVeil 0.5.0")
+    println("TraceVeil 0.6.0")
     return
   }
   let args = if all_args.length() > 0 { all_args[1:].to_owned() } else { [] }

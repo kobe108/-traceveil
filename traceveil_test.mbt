@@ -93,6 +93,30 @@ test "ipv4 detection ignores invalid octets and version chains" {
 }
 
 ///|
+test "redaction is idempotent and verification detects residual secrets" {
+  let source =
+    #|{"log":{"entries":[{"pageref":"page_1","request":{"url":"https://api.example.com/?token=verify-query-secret","headers":[{"name":"Authorization","value":"Bearer verify-header-secret"}],"queryString":[{"name":"token","value":"verify-query-secret"}],"cookies":[{"name":"sid","value":"verify-cookie-secret"}],"postData":{"mimeType":"application/json","text":"{\"password\":\"verify-body-secret\",\"email\":\"verify@example.com\"}"},"headersSize":0,"bodySize":0},"response":{"status":200,"headers":[],"cookies":[],"content":{"mimeType":"text/plain","text":""},"headersSize":0,"bodySize":0},"timings":{},"serverIPAddress":"198.51.100.12"}]}}
+  let first = @traceveil.sanitize_har(source, source_name="raw.har")
+  let first_har = first.sanitized_har()
+  let second = @traceveil.sanitize_har(first_har, source_name="safe.har")
+  assert_true(second.is_clean())
+  assert_eq(second.sanitized_har(), first_har)
+
+  let clean = @traceveil.verify_har(first_har, source_name="safe.har")
+  assert_true(clean.is_clean())
+  assert_true(clean.verification_report().contains("**PASS**"))
+  assert_false(clean.verification_report().contains("verify-query-secret"))
+
+  let dirty = @traceveil.verify_har(source, source_name="raw.har")
+  assert_false(dirty.is_clean())
+  assert_true(dirty.verification_report().contains("**FAIL**"))
+  assert_true(dirty.redaction_count() >= 5)
+  assert_false(dirty.verification_report().contains("verify-query-secret"))
+  assert_false(dirty.verification_report().contains("verify-header-secret"))
+  assert_false(dirty.verification_report().contains("verify-body-secret"))
+}
+
+///|
 test "markdown report does not expose original secrets" {
   let source =
     #|{"log":{"entries":[{"request":{"url":"https://example.com/?api_key=very-secret","headers":[],"queryString":[],"cookies":[],"headersSize":0,"bodySize":0},"response":{"status":200,"headers":[],"cookies":[],"content":{"mimeType":"text/plain","text":""},"headersSize":0,"bodySize":0},"timings":{}}]}}

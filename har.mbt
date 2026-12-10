@@ -116,6 +116,9 @@ fn redact_sensitive_value(
   kind : FindingKind,
   state : ScanState,
 ) -> Json {
+  if value is Json::String(text) && is_redaction_marker(text) {
+    return value
+  }
   let original = match value {
     Json::String(value) => value
     _ => value.stringify()
@@ -523,4 +526,18 @@ pub fn sanitize_har(
     source_name,
     selection,
   }
+}
+
+///|
+/// Re-scan a HAR document and report any sensitive values that remain.
+///
+/// Existing TraceVeil markers are treated as already redacted, making this
+/// safe to use on a sanitized output.
+pub fn verify_har(
+  source : String,
+  source_name? : String = "trace.har",
+  options? : RedactionOptions = default_options(),
+  selection? : TraceSelection = All,
+) -> RedactionResult raise {
+  sanitize_har(source, source_name~, options~, selection~)
 }

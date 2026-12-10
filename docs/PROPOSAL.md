@@ -72,6 +72,12 @@ TraceVeil does not attempt to replace those packages. Its contribution is the en
 - Remove unrelated entries and page metadata before redaction.
 - Record the selection in Markdown, JSON, and HTML reports.
 
+### Sanitized trace verification
+
+- Re-scan a candidate HAR with the active rule set.
+- Treat existing TraceVeil markers as idempotent.
+- Return pass/fail text or JSON and fail CI when residuals remain.
+
 ### Configurable v0.2
 
 - Added a user rule file for custom header names, query keys, and body fields.

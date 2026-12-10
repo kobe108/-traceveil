@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.6.0 - 2026-12-11
+
+- Added the `verify` command for sanitized HAR safety gates.
+- Added PASS/FAIL text reports and CI-friendly JSON verification output.
+- Verification exits non-zero when residual sensitive findings remain.
+- Added public `verify_har` library API with page/entry selection support.
+- Made redaction markers idempotent across repeated sanitization.
+
 ## 0.5.0 - 2026-12-11
 
 - Added `--page <id>` and `--entry <index>` trace selection.

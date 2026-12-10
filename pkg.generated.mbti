@@ -16,6 +16,8 @@ pub fn sanitize_url(String, options? : RedactionOptions) -> String
 
 pub fn severity_rank(Severity) -> Int
 
+pub fn verify_har(String, source_name? : String, options? : RedactionOptions, selection? : TraceSelection) -> RedactionResult raise
+
 // Errors
 
 // Types and methods
@@ -96,6 +98,7 @@ pub fn RedactionResult::sanitized_har(Self) -> String
 pub fn RedactionResult::sanitized_json(Self) -> Json
 pub fn RedactionResult::selection(Self) -> TraceSelection
 pub fn RedactionResult::source_name(Self) -> String
+pub fn RedactionResult::verification_report(Self) -> String
 
 pub struct RuleConfig {
   sensitive_headers : Array[String]

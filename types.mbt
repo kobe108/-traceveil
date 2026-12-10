@@ -233,7 +233,7 @@ pub fn RedactionResult::audit_json(self : RedactionResult) -> String {
   }
   let tool = Map([])
   tool.set("name", Json::string("TraceVeil"))
-  tool.set("version", Json::string("0.5.0"))
+  tool.set("version", Json::string("0.6.0"))
   let summary = Map([])
   summary.set("entries", Json::number(self.entry_count.to_double()))
   summary.set("findings", Json::number(self.redaction_count.to_double()))
@@ -250,6 +250,43 @@ pub fn RedactionResult::audit_json(self : RedactionResult) -> String {
   root.set("summary", Json::object(summary))
   root.set("findings", Json::array(findings))
   Json::object(root).stringify(indent=2)
+}
+
+///|
+/// Render a pass/fail verification report without original sensitive values.
+pub fn RedactionResult::verification_report(self : RedactionResult) -> String {
+  let out = StringBuilder()
+  out.write_string("# TraceVeil verification report\n\n")
+  out.write_string("- Source: `\{sanitize_markdown(self.source_name)}`\n")
+  out.write_string(
+    "- Selection: `\{sanitize_markdown(self.selection.description())}`\n",
+  )
+  out.write_string("- HAR entries checked: \{self.entry_count}\n")
+  out.write_string("- Residual findings: \{self.redaction_count}\n")
+  out.write_string(
+    if self.is_clean() {
+      "- Result: **PASS**\n\n"
+    } else {
+      "- Result: **FAIL**\n\n"
+    },
+  )
+  if self.findings.is_empty() {
+    out.write_string(
+      "No sensitive fields matched the active rules in this scope.\n",
+    )
+  } else {
+    out.write_string("| # | Severity | Category | HAR path |\n")
+    out.write_string("|---|---|---|---|\n")
+    for finding in self.findings {
+      out.write_string(
+        "| \{finding.index} | \{finding.severity} | \{finding.kind} | `\{sanitize_markdown(finding.path)}` |\n",
+      )
+    }
+    out.write_string(
+      "\n> Verification is based on the active rule set and cannot prove that unknown secret formats are absent.\n",
+    )
+  }
+  out.to_string()
 }
 
 ///|

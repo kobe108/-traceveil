@@ -125,6 +125,31 @@ moon run cmd/main -- audit examples/multi-page.har \
 
 See the checked-in [page-selection example](examples/multi-page.page-checkout.safe.har) and [report](examples/multi-page.page-checkout.report.md).
 
+### Verify a sanitized trace
+
+Use `verify` as a final safety gate:
+
+```bash
+moon run cmd/main -- verify trace.safe.har
+```
+
+Machine-readable verification:
+
+```bash
+moon run cmd/main -- verify trace.safe.har \
+  --format json \
+  --report verification.json
+```
+
+The command returns:
+
+- `PASS` and exit code `0` when the active rules find no residuals;
+- `FAIL` and a non-zero exit code when sensitive fields remain.
+
+Verification supports the same `--config`, `--page`, and `--entry` options as the other commands. Existing TraceVeil markers are recognized as already redacted, so sanitization and verification are idempotent.
+
+Verification is limited to the active rule set. It cannot prove that unknown or proprietary secret formats are absent.
+
 ### JSON audit output
 
 Use JSON when another tool needs to consume the audit result:
@@ -150,7 +175,7 @@ The schema includes:
   "schema_version": 1,
   "tool": {
     "name": "TraceVeil",
-    "version": "0.5.0"
+    "version": "0.6.0"
   },
   "source": "trace.har",
   "selection": "all",
@@ -289,10 +314,11 @@ The current implementation includes:
 - structured JSON audit reports for CI
 - bounded, script-free HTML audit reports
 - page-level and entry-level trace selection
+- pass/fail verification gates for sanitized traces
 - automated tests covering the main redaction paths
 - a checked-in end-to-end HAR example and report
 
-The `0.5.0` release adds page and entry selection with pre-redaction data minimization. The next steps are tracked in [docs/PROPOSAL.md](docs/PROPOSAL.md).
+The `0.6.0` release adds idempotent redaction and a pass/fail verification command for CI and release workflows. The next steps are tracked in [docs/PROPOSAL.md](docs/PROPOSAL.md).
 
 ## Development
 
