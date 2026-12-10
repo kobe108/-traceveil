@@ -2,7 +2,7 @@
   "schema_version": 1,
   "tool": {
     "name": "TraceVeil",
-    "version": "0.3.0"
+    "version": "0.4.0"
   },
   "source": "examples/sample.har",
   "clean": false,
@@ -20,84 +20,84 @@
       "severity": "high",
       "category": "query-secret",
       "path": "log.entries[0].request.url",
-      "replacement": "https://api.example.com/v1/orders?access_token=[REDACTED:query-secret:989973632]&page=2"
+      "replacement": "https://api.example.com/v1/orders?access_token=[REDACTED:query-secret:2978359389]&page=2"
     },
     {
       "index": 2,
       "severity": "high",
       "category": "cookie",
       "path": "log.entries[0].request.cookies[0].value",
-      "replacement": "[REDACTED:cookie:634910754]"
+      "replacement": "[REDACTED:cookie:2614035515]"
     },
     {
       "index": 3,
       "severity": "high",
       "category": "authorization",
       "path": "log.entries[0].request.headers[0].value",
-      "replacement": "[REDACTED:authorization:3865398615]"
+      "replacement": "[REDACTED:authorization:1398944727]"
     },
     {
       "index": 4,
       "severity": "high",
       "category": "query-secret",
       "path": "log.entries[0].request.queryString[0].value",
-      "replacement": "[REDACTED:query-secret:989973632]"
+      "replacement": "[REDACTED:query-secret:2978359389]"
     },
     {
       "index": 5,
       "severity": "medium",
       "category": "email",
       "path": "log.entries[0].request.postData.text.email",
-      "replacement": "[REDACTED:email:1738698128]"
+      "replacement": "[REDACTED:email:1404300206]"
     },
     {
       "index": 6,
       "severity": "high",
       "category": "body-secret",
       "path": "log.entries[0].request.postData.text.password",
-      "replacement": "[REDACTED:body-secret:2493379342]"
+      "replacement": "[REDACTED:body-secret:4249867478]"
     },
     {
       "index": 7,
       "severity": "high",
       "category": "cookie",
       "path": "log.entries[0].response.cookies[0].value",
-      "replacement": "[REDACTED:cookie:2920442009]"
+      "replacement": "[REDACTED:cookie:1930376422]"
     },
     {
       "index": 8,
       "severity": "high",
       "category": "cookie",
       "path": "log.entries[0].response.headers[0].value",
-      "replacement": "[REDACTED:cookie:1385250197]"
+      "replacement": "[REDACTED:cookie:4101904652]"
     },
     {
       "index": 9,
       "severity": "medium",
       "category": "email",
       "path": "log.entries[0].response.content.text.customer.email",
-      "replacement": "[REDACTED:email:1738698128]"
+      "replacement": "[REDACTED:email:1404300206]"
     },
     {
       "index": 10,
       "severity": "medium",
       "category": "ip-address",
       "path": "log.entries[0].response.content.text.customer.last_ip",
-      "replacement": "[REDACTED:ip-address:37075514]"
+      "replacement": "[REDACTED:ip-address:4047358478]"
     },
     {
       "index": 11,
       "severity": "high",
       "category": "body-secret",
       "path": "log.entries[0].response.content.text.api_key",
-      "replacement": "[REDACTED:body-secret:3470665356]"
+      "replacement": "[REDACTED:body-secret:2782656398]"
     },
     {
       "index": 12,
       "severity": "low",
       "category": "server-identifier",
       "path": "log.entries[0].serverIPAddress",
-      "replacement": "[REDACTED:server-identifier:2588280789]"
+      "replacement": "[REDACTED:server-identifier:3983635069]"
     }
   ]
 }

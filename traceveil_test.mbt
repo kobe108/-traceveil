@@ -126,6 +126,33 @@ test "json audit output is structured and secret-free" {
 }
 
 ///|
+test "html audit output is escaped, bounded, and secret-free" {
+  let source =
+    #|{"log":{"entries":[{"request":{"url":"https://api.example.com/?token=query-secret-html","headers":[{"name":"Authorization","value":"Bearer header-secret-html"}],"queryString":[],"cookies":[],"headersSize":0,"bodySize":0},"response":{"status":200,"headers":[],"cookies":[],"content":{"mimeType":"application/json","text":"{\"email\":\"alice@example.com\"}"},"headersSize":0,"bodySize":0},"timings":{}}]}}
+  let result = @traceveil.sanitize_har(
+    source,
+    source_name="<script>alert(1)</script>.har",
+  )
+  let html = result.audit_html(max_findings=1)
+  assert_true(html.has_prefix("<!doctype html>"))
+  assert_true(html.contains("&lt;script&gt;alert(1)&lt;/script&gt;.har"))
+  assert_false(html.contains("<script>alert(1)</script>"))
+  assert_true(html.contains("Showing 1 of 3 findings"))
+  assert_true(html.contains("Additional findings are omitted"))
+  assert_false(html.contains("query-secret-html"))
+  assert_false(html.contains("header-secret-html"))
+  assert_false(html.contains("alice@example.com"))
+
+  let zero = result.audit_html(max_findings=0)
+  assert_true(zero.contains("Showing 0 of 3 findings"))
+  assert_false(zero.contains("[REDACTED:"))
+
+  let truncated = @traceveil.sanitize_har(source, source_name="A".repeat(500)).audit_html()
+  assert_true(truncated.contains("&hellip;"))
+  assert_false(truncated.contains("A".repeat(201)))
+}
+
+///|
 test "rule config parses custom fields and defaults" {
   let source =
     #|{"version":1,"sensitive_headers":["X-Company-Key"],"sensitive_query_keys":["customer_token"],"sensitive_body_keys":["account_number"],"allowed_keys":["trace_id"],"body_policy":"drop","redact_emails":false,"redact_ip_addresses":false}

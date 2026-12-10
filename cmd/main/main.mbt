@@ -3,7 +3,8 @@ fn help_text() -> String {
   "TraceVeil - make browser HAR traces safe to share\n\n" +
   "Usage:\n" +
   "  traceveil audit <input.har> [--config <rules.json>]\n" +
-  "                           [--format text|json] [--report <path>]\n" +
+  "                           [--format text|json|html]\n" +
+  "                           [--max-findings <0-250>] [--report <path>]\n" +
   "                           [--strict]\n" +
   "  traceveil redact <input.har> --out <safe.har> [--report <path.md>]\n" +
   "                          [--config <rules.json>] [--body redact|drop|keep]\n" +
@@ -27,6 +28,8 @@ struct Cli {
   mut body_policy : @traceveil.BodyPolicy
   mut body_explicit : Bool
   mut audit_format : AuditFormat
+  mut max_findings : Int
+  mut max_findings_set : Bool
   mut strict : Bool
 }
 
@@ -34,6 +37,7 @@ struct Cli {
 enum AuditFormat {
   Text
   Json
+  Html
 }
 
 ///|
@@ -51,8 +55,27 @@ fn parse_audit_format(value : String) -> AuditFormat raise {
   match value {
     "text" => Text
     "json" => Json
+    "html" => Html
     _ => fail("Unknown audit format: \{value}")
   }
+}
+
+///|
+fn parse_max_findings(value : String) -> Int raise {
+  if value.is_empty() {
+    fail("--max-findings requires a non-negative integer")
+  }
+  let mut result = 0
+  for char in value {
+    if char < '0' || char > '9' {
+      fail("--max-findings must be an integer between 0 and 250")
+    }
+    result = result * 10 + (char.to_int() - '0'.to_int())
+    if result > 250 {
+      fail("--max-findings must be between 0 and 250")
+    }
+  }
+  result
 }
 
 ///|
@@ -71,6 +94,8 @@ fn parse_cli(args : Array[String]) -> Cli raise {
     body_policy: @traceveil.Redact,
     body_explicit: false,
     audit_format: Text,
+    max_findings: 100,
+    max_findings_set: false,
     strict: false,
   }
   let mut index = 2
@@ -116,6 +141,14 @@ fn parse_cli(args : Array[String]) -> Cli raise {
         cli.audit_format = Json
         index += 1
       }
+      "--max-findings" => {
+        if index + 1 >= args.length() {
+          fail("Missing value after --max-findings")
+        }
+        cli.max_findings = parse_max_findings(args[index + 1])
+        cli.max_findings_set = true
+        index += 2
+      }
       "--strict" => {
         cli.strict = true
         index += 1
@@ -126,7 +159,14 @@ fn parse_cli(args : Array[String]) -> Cli raise {
   if command != "audit" {
     match cli.audit_format {
       Json => fail("JSON audit format is only available for the audit command")
+      Html => fail("HTML audit format is only available for the audit command")
       Text => ()
+    }
+  }
+  if cli.max_findings_set {
+    match cli.audit_format {
+      Html => ()
+      _ => fail("--max-findings is only available with --format html")
     }
   }
   cli
@@ -183,6 +223,16 @@ fn process(cli : Cli) -> Unit {
             None => println(output)
           }
         }
+        Html => {
+          let output = result.audit_html(max_findings=cli.max_findings)
+          match cli.report_path {
+            Some(path) => {
+              write_text(path, output, "HTML audit report")
+              println("TraceVeil HTML audit report written to \{path}")
+            }
+            None => println(output)
+          }
+        }
         Text => {
           match cli.report_path {
             Some(path) => {
@@ -229,7 +279,7 @@ fn main {
     return
   }
   if all_args.length() == 2 && all_args[1] == "--version" {
-    println("TraceVeil 0.3.0")
+    println("TraceVeil 0.4.0")
     return
   }
   let args = if all_args.length() > 0 { all_args[1:].to_owned() } else { [] }

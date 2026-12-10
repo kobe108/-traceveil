@@ -1,0 +1,46 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
+<title>TraceVeil HAR privacy audit</title>
+<style>
+:root{color-scheme:light dark;--bg:#f4f6fb;--panel:#fff;--text:#13203a;--muted:#66708a;--line:#dfe4ef;--accent:#6436d8;--high:#b42318;--medium:#9a6700;--low:#176b3a}@media(prefers-color-scheme:dark){:root{--bg:#10131c;--panel:#181d2a;--text:#edf0f7;--muted:#aab2c5;--line:#30384b;--accent:#a98cff;--high:#ff8b80;--medium:#f0c45b;--low:#70d89b}}*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--text);font:15px/1.55 ui-sans-serif,system-ui,-apple-system,Segoe UI,sans-serif}.wrap{max-width:1180px;margin:0 auto;padding:36px 20px 56px}.eyebrow{color:var(--accent);font-size:12px;font-weight:800;letter-spacing:.14em}h1{font-size:clamp(30px,5vw,52px);line-height:1.05;margin:8px 0 12px}.lead{max-width:760px;color:var(--muted);margin:0}.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:14px;margin:28px 0}.card,.panel{background:var(--panel);border:1px solid var(--line);border-radius:16px;box-shadow:0 12px 32px #18213d0d}.card{padding:18px}.card span{display:block;color:var(--muted);font-size:12px;text-transform:uppercase;letter-spacing:.08em}.card strong{display:block;font-size:30px;margin-top:4px}.status{display:flex;gap:12px;align-items:center;padding:16px 18px;margin:0 0 18px;border-radius:14px;background:color-mix(in srgb,var(--accent) 9%,var(--panel));border:1px solid color-mix(in srgb,var(--accent) 30%,var(--line))}.dot{width:12px;height:12px;border-radius:50%;background:var(--high)}.panel{padding:22px;overflow:auto}.panel h2{margin:0 0 6px}.meta{color:var(--muted);font-size:13px;margin:0 0 18px}table{border-collapse:collapse;width:100%;min-width:840px}th,td{padding:11px 10px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}th{color:var(--muted);font-size:12px;letter-spacing:.06em;text-transform:uppercase}code{font:12px/1.45 ui-monospace,SFMono-Regular,Consolas,monospace;overflow-wrap:anywhere}.badge{display:inline-block;padding:3px 8px;border-radius:999px;font-size:12px;font-weight:800;border:1px solid currentColor}.severity-high{color:var(--high)}.severity-medium{color:var(--medium)}.severity-low{color:var(--low)}.note{margin:16px 0 0;color:var(--muted)}.clean{padding:28px;text-align:center;color:var(--low);font-weight:700}.footer{margin-top:18px;color:var(--muted);font-size:12px}@media(max-width:650px){.wrap{padding:22px 12px 40px}.panel{padding:14px}.card{padding:14px}}
+</style>
+</head>
+<body>
+<main class="wrap">
+<div class="eyebrow">TRACEVEIL · HAR PRIVACY AUDIT</div>
+<h1>Network trace redaction report</h1>
+<p class="lead">A deterministic, best-effort review of credentials and personal identifiers found in the HAR trace.</p>
+<section class="grid" aria-label="Audit summary">
+<div class="card"><span>Entries</span><strong>1</strong></div>
+<div class="card"><span>Findings</span><strong>12</strong></div>
+<div class="card"><span>High</span><strong>8</strong></div>
+<div class="card"><span>Medium</span><strong>3</strong></div>
+<div class="card"><span>Low</span><strong>1</strong></div>
+</section>
+<div class="status"><span class="dot"></span><div><strong>Redaction performed</strong><br><span>Source: <code>examples/sample.har</code></span></div></div>
+<section class="panel" aria-labelledby="findings-title">
+<h2 id="findings-title">Findings</h2>
+<p class="meta">Showing 12 of 12 findings. Maximum rendered rows: 250.</p>
+<table><thead><tr><th>#</th><th>Severity</th><th>Category</th><th>HAR path</th><th>Replacement</th></tr></thead><tbody>
+<tr><td>1</td><td><span class="badge severity-high">high</span></td><td><code>query-secret</code></td><td><code>log.entries[0].request.url</code></td><td><code>https://api.example.com/v1/orders?access_token=[REDACTED:query-secret:3157596586]&amp;page=2</code></td></tr>
+<tr><td>2</td><td><span class="badge severity-high">high</span></td><td><code>cookie</code></td><td><code>log.entries[0].request.cookies[0].value</code></td><td><code>[REDACTED:cookie:1331977227]</code></td></tr>
+<tr><td>3</td><td><span class="badge severity-high">high</span></td><td><code>authorization</code></td><td><code>log.entries[0].request.headers[0].value</code></td><td><code>[REDACTED:authorization:3378008279]</code></td></tr>
+<tr><td>4</td><td><span class="badge severity-high">high</span></td><td><code>query-secret</code></td><td><code>log.entries[0].request.queryString[0].value</code></td><td><code>[REDACTED:query-secret:3157596586]</code></td></tr>
+<tr><td>5</td><td><span class="badge severity-medium">medium</span></td><td><code>email</code></td><td><code>log.entries[0].request.postData.text.email</code></td><td><code>[REDACTED:email:4199245685]</code></td></tr>
+<tr><td>6</td><td><span class="badge severity-high">high</span></td><td><code>body-secret</code></td><td><code>log.entries[0].request.postData.text.password</code></td><td><code>[REDACTED:body-secret:4265204227]</code></td></tr>
+<tr><td>7</td><td><span class="badge severity-high">high</span></td><td><code>cookie</code></td><td><code>log.entries[0].response.cookies[0].value</code></td><td><code>[REDACTED:cookie:3248158278]</code></td></tr>
+<tr><td>8</td><td><span class="badge severity-high">high</span></td><td><code>cookie</code></td><td><code>log.entries[0].response.headers[0].value</code></td><td><code>[REDACTED:cookie:1160815492]</code></td></tr>
+<tr><td>9</td><td><span class="badge severity-medium">medium</span></td><td><code>email</code></td><td><code>log.entries[0].response.content.text.customer.email</code></td><td><code>[REDACTED:email:4199245685]</code></td></tr>
+<tr><td>10</td><td><span class="badge severity-medium">medium</span></td><td><code>ip-address</code></td><td><code>log.entries[0].response.content.text.customer.last_ip</code></td><td><code>[REDACTED:ip-address:258580191]</code></td></tr>
+<tr><td>11</td><td><span class="badge severity-high">high</span></td><td><code>body-secret</code></td><td><code>log.entries[0].response.content.text.api_key</code></td><td><code>[REDACTED:body-secret:4026049817]</code></td></tr>
+<tr><td>12</td><td><span class="badge severity-low">low</span></td><td><code>server-identifier</code></td><td><code>log.entries[0].serverIPAddress</code></td><td><code>[REDACTED:server-identifier:3433515214]</code></td></tr>
+</tbody></table>
+</section>
+<p class="footer">Generated by TraceVeil 0.4.0. This report is not a proof that every secret has been removed. Review the sanitized HAR before sharing it.</p>
+</main>
+</body>
+</html>

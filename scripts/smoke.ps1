@@ -17,6 +17,12 @@ moon run cmd/main -- audit examples/sample.har `
   --format json `
   --report $auditJson
 
+$auditHtml = Join-Path $tmpDir "sample.audit.html"
+moon run cmd/main -- audit examples/sample.har `
+  --format html `
+  --max-findings 2 `
+  --report $auditHtml
+
 $forbidden = @(
   "tok_live_demo_123",
   "cookie-session-demo",
@@ -76,6 +82,22 @@ if ($audit.clean -ne $false) {
 }
 if ($audit.summary.findings -ne 12 -or $audit.summary.redactions -ne 12) {
   throw "JSON audit summary is invalid"
+}
+
+$html = Get-Content -Raw $auditHtml
+if (-not $html.Contains("<!doctype html>")) {
+  throw "HTML audit doctype is missing"
+}
+if (-not $html.Contains("Showing 2 of 12 findings")) {
+  throw "HTML finding limit was not applied"
+}
+if (-not $html.Contains("Content-Security-Policy")) {
+  throw "HTML CSP is missing"
+}
+foreach ($value in $forbidden) {
+  if ($html.Contains($value)) {
+    throw "Sensitive sample value remained in HTML audit: $value"
+  }
 }
 
 Write-Host "TraceVeil smoke test passed."

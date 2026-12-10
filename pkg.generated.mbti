@@ -81,6 +81,7 @@ pub struct RedactionResult {
   redaction_count : Int
   source_name : String
 }
+pub fn RedactionResult::audit_html(Self, max_findings? : Int) -> String
 pub fn RedactionResult::audit_json(Self) -> String
 pub fn RedactionResult::entry_count(Self) -> Int
 pub fn RedactionResult::findings(Self) -> Array[Finding]

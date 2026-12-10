@@ -70,7 +70,7 @@ TraceVeil does not attempt to replace those packages. Its contribution is the en
 - Added a user rule file for custom header names, query keys, and body fields.
 - Added allowlists for expected public identifiers.
 - Added JSON output for CI integrations.
-- Add a bounded HTML report renderer.
+- Added a bounded, script-free HTML report renderer.
 
 ### Later
 

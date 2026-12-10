@@ -17,6 +17,11 @@ moon run cmd/main -- audit examples/sample.har \
   --format json \
   --report "$tmp_dir/sample.audit.json"
 
+moon run cmd/main -- audit examples/sample.har \
+  --format html \
+  --max-findings 2 \
+  --report "$tmp_dir/sample.audit.html"
+
 for forbidden in \
   tok_live_demo_123 \
   cookie-session-demo \
@@ -65,6 +70,17 @@ for expected in \
 do
   if ! grep -F "$expected" "$tmp_dir/sample.audit.json" >/dev/null; then
     echo "JSON audit output is missing: $expected" >&2
+    exit 1
+  fi
+done
+
+for expected in \
+  '<!doctype html>' \
+  'Showing 2 of 12 findings' \
+  'Content-Security-Policy'
+do
+  if ! grep -F "$expected" "$tmp_dir/sample.audit.html" >/dev/null; then
+    echo "HTML audit output is missing: $expected" >&2
     exit 1
   fi
 done

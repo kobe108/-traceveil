@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.4.0 - 2026-12-10
+
+- Added a self-contained HTML audit report.
+- Added `audit --format html` and configurable `--max-findings`.
+- Added HTML escaping for source names, HAR paths, categories, and replacements.
+- Added per-field truncation and a hard 250-row rendering cap.
+- Added a restrictive Content Security Policy with no scripts or external assets.
+- Added escaped-content, redaction, truncation, and row-limit tests.
+
 ## 0.3.0 - 2026-12-10
 
 - Added a versioned JSON audit schema for CI integrations.

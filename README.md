@@ -127,7 +127,7 @@ The schema includes:
   "schema_version": 1,
   "tool": {
     "name": "TraceVeil",
-    "version": "0.3.0"
+    "version": "0.4.0"
   },
   "source": "trace.har",
   "clean": false,
@@ -146,6 +146,37 @@ The schema includes:
 Each finding contains `index`, `severity`, `category`, `path`, and the safe `replacement` marker. Original sensitive values are never included.
 
 See the checked-in [sample JSON audit](examples/sample.audit.json).
+
+### HTML audit output
+
+Create a self-contained report for humans:
+
+```bash
+moon run cmd/main -- audit trace.har \
+  --format html \
+  --report audit.html
+```
+
+Limit the number of rendered findings:
+
+```bash
+moon run cmd/main -- audit trace.har \
+  --format html \
+  --max-findings 25 \
+  --report audit.html
+```
+
+The HTML report:
+
+- requires no JavaScript or external assets;
+- declares a restrictive Content Security Policy;
+- escapes source names, HAR paths, categories, and replacement values;
+- truncates long fields;
+- defaults to 100 rendered findings and hard-caps the limit at 250.
+
+If findings are omitted, the report says how many were shown and directs machine consumers to the JSON format.
+
+See the checked-in [sample HTML audit](examples/sample.audit.html).
 
 ## Custom rules
 
@@ -232,10 +263,11 @@ The current implementation includes:
 - project-specific JSON rules and allowlists
 - Markdown audit reports
 - structured JSON audit reports for CI
+- bounded, script-free HTML audit reports
 - automated tests covering the main redaction paths
 - a checked-in end-to-end HAR example and report
 
-The `0.3.0` release adds structured JSON audit output and strengthens `keep` body handling, IPv4 detection, and rule validation. The next steps are tracked in [docs/PROPOSAL.md](docs/PROPOSAL.md).
+The `0.4.0` release adds bounded HTML audit reports with escaping, CSP, and finding limits. The next steps are tracked in [docs/PROPOSAL.md](docs/PROPOSAL.md).
 
 ## Development
 
