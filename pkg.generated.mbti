@@ -2,6 +2,8 @@
 package "kobe108/traceveil"
 
 // Values
+pub fn compare_har(String, String, baseline_name? : String, candidate_name? : String) -> TraceComparison raise
+
 pub fn default_options() -> RedactionOptions
 
 pub fn describe_sensitive_key(String, options? : RedactionOptions) -> FindingKind?
@@ -128,6 +130,58 @@ pub fn Severity::not_equal(Self, Self) -> Bool
 pub fn Severity::output(Self, &Logger) -> Unit
 pub fn Severity::to_string(Self) -> String
 pub impl Show for Severity
+
+pub struct TraceChange {
+  kind : TraceChangeKind
+  http_method : String
+  host : String
+  path : String
+  baseline_status : Int?
+  candidate_status : Int?
+  baseline_time : Double?
+  candidate_time : Double?
+}
+pub fn TraceChange::baseline_status(Self) -> Int?
+pub fn TraceChange::baseline_time(Self) -> Double?
+pub fn TraceChange::candidate_status(Self) -> Int?
+pub fn TraceChange::candidate_time(Self) -> Double?
+pub fn TraceChange::host(Self) -> String
+pub fn TraceChange::http_method(Self) -> String
+pub fn TraceChange::kind(Self) -> TraceChangeKind
+pub fn TraceChange::path(Self) -> String
+
+pub(all) enum TraceChangeKind {
+  Added
+  Removed
+  StatusChanged
+  DurationChanged
+} derive(Eq)
+pub fn TraceChangeKind::equal(Self, Self) -> Bool
+pub fn TraceChangeKind::not_equal(Self, Self) -> Bool
+pub fn TraceChangeKind::output(Self, &Logger) -> Unit
+pub fn TraceChangeKind::to_string(Self) -> String
+pub impl Show for TraceChangeKind
+
+pub struct TraceComparison {
+  baseline_name : String
+  candidate_name : String
+  baseline_entries : Int
+  candidate_entries : Int
+  changes : Array[TraceChange]
+}
+pub fn TraceComparison::added_count(Self) -> Int
+pub fn TraceComparison::baseline_entries(Self) -> Int
+pub fn TraceComparison::baseline_name(Self) -> String
+pub fn TraceComparison::candidate_entries(Self) -> Int
+pub fn TraceComparison::candidate_name(Self) -> String
+pub fn TraceComparison::change_count(Self) -> Int
+pub fn TraceComparison::changes(Self) -> Array[TraceChange]
+pub fn TraceComparison::duration_change_count(Self) -> Int
+pub fn TraceComparison::is_identical(Self) -> Bool
+pub fn TraceComparison::json(Self) -> String
+pub fn TraceComparison::removed_count(Self) -> Int
+pub fn TraceComparison::report(Self) -> String
+pub fn TraceComparison::status_change_count(Self) -> Int
 
 pub(all) enum TraceSelection {
   All

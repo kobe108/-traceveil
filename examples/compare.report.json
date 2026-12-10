@@ -1,0 +1,61 @@
+{
+  "schema_version": 1,
+  "tool": {
+    "name": "TraceVeil",
+    "version": "0.7.0"
+  },
+  "baseline": "examples/compare-baseline.har",
+  "candidate": "examples/compare-candidate.har",
+  "identical": false,
+  "summary": {
+    "baseline_entries": 3,
+    "candidate_entries": 3,
+    "changes": 4,
+    "added": 1,
+    "removed": 1,
+    "status_changed": 1,
+    "duration_changed": 1
+  },
+  "changes": [
+    {
+      "kind": "status-changed",
+      "method": "GET",
+      "host": "api.example.com",
+      "path": "/orders",
+      "baseline_status": 200,
+      "candidate_status": 503,
+      "baseline_time": 100,
+      "candidate_time": 420
+    },
+    {
+      "kind": "duration-changed",
+      "method": "GET",
+      "host": "api.example.com",
+      "path": "/orders",
+      "baseline_status": 200,
+      "candidate_status": 503,
+      "baseline_time": 100,
+      "candidate_time": 420
+    },
+    {
+      "kind": "removed",
+      "method": "GET",
+      "host": "api.example.com",
+      "path": "/legacy",
+      "baseline_status": 200,
+      "candidate_status": null,
+      "baseline_time": 30,
+      "candidate_time": null
+    },
+    {
+      "kind": "added",
+      "method": "GET",
+      "host": "api.example.com",
+      "path": "/v2/orders",
+      "baseline_status": null,
+      "candidate_status": 200,
+      "baseline_time": null,
+      "candidate_time": 35
+    }
+  ]
+}

@@ -78,6 +78,12 @@ TraceVeil does not attempt to replace those packages. Its contribution is the en
 - Treat existing TraceVeil markers as idempotent.
 - Return pass/fail text or JSON and fail CI when residuals remain.
 
+### HAR regression comparison
+
+- Compare sanitized traces by method, host, and path.
+- Detect added/removed requests, status changes, and significant timing changes.
+- Provide text/JSON reports and a strict CI gate.
+
 ### Configurable v0.2
 
 - Added a user rule file for custom header names, query keys, and body fields.

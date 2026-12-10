@@ -150,6 +150,34 @@ Verification supports the same `--config`, `--page`, and `--entry` options as th
 
 Verification is limited to the active rule set. It cannot prove that unknown or proprietary secret formats are absent.
 
+### Compare two traces
+
+Compare a baseline and candidate HAR:
+
+```bash
+moon run cmd/main -- compare baseline.safe.har candidate.safe.har
+```
+
+Create a JSON report or use the comparison as a CI gate:
+
+```bash
+moon run cmd/main -- compare baseline.safe.har candidate.safe.har \
+  --format json \
+  --report comparison.json \
+  --strict
+```
+
+The comparison:
+
+- matches requests by HTTP method, host, and path;
+- excludes query parameters and header values from reports;
+- detects added and removed requests;
+- reports response-status changes;
+- reports duration changes of at least 20 ms and 20% of baseline;
+- exits non-zero with `--strict` when any change is present.
+
+See the checked-in [comparison report](examples/compare.report.md) and [JSON comparison](examples/compare.report.json).
+
 ### JSON audit output
 
 Use JSON when another tool needs to consume the audit result:
@@ -175,7 +203,7 @@ The schema includes:
   "schema_version": 1,
   "tool": {
     "name": "TraceVeil",
-    "version": "0.6.0"
+    "version": "0.7.0"
   },
   "source": "trace.har",
   "selection": "all",
@@ -315,10 +343,11 @@ The current implementation includes:
 - bounded, script-free HTML audit reports
 - page-level and entry-level trace selection
 - pass/fail verification gates for sanitized traces
+- baseline/candidate HAR regression comparison
 - automated tests covering the main redaction paths
 - a checked-in end-to-end HAR example and report
 
-The `0.6.0` release adds idempotent redaction and a pass/fail verification command for CI and release workflows. The next steps are tracked in [docs/PROPOSAL.md](docs/PROPOSAL.md).
+The `0.7.0` release adds HAR regression comparison with text/JSON reports and a strict CI mode. The next steps are tracked in [docs/PROPOSAL.md](docs/PROPOSAL.md).
 
 ## Development
 

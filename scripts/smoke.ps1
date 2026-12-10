@@ -31,6 +31,24 @@ if ($LASTEXITCODE -ne 0) {
   throw "Verification failed for a sanitized trace"
 }
 
+$comparisonJson = Join-Path $tmpDir "comparison.json"
+$comparisonReport = Join-Path $tmpDir "comparison.md"
+moon run cmd/main -- compare `
+  examples/compare-baseline.har `
+  examples/compare-candidate.har `
+  --format json `
+  --report $comparisonJson
+if ($LASTEXITCODE -ne 0) {
+  throw "Comparison failed"
+}
+moon run cmd/main -- compare `
+  examples/compare-baseline.har `
+  examples/compare-candidate.har `
+  --report $comparisonReport
+if ($LASTEXITCODE -ne 0) {
+  throw "Text comparison failed"
+}
+
 $pageSafe = Join-Path $tmpDir "checkout.safe.har"
 $pageReport = Join-Path $tmpDir "checkout.report.md"
 moon run cmd/main -- redact examples/multi-page.har `
@@ -133,6 +151,20 @@ if ($verification.clean -ne $true -or $verification.summary.findings -ne 0) {
   throw "Verification report is not clean"
 }
 
+$comparison = Get-Content -Raw $comparisonJson | ConvertFrom-Json
+if ($comparison.summary.changes -ne 4 -or
+    $comparison.summary.added -ne 1 -or
+    $comparison.summary.removed -ne 1 -or
+    $comparison.summary.status_changed -ne 1 -or
+    $comparison.summary.duration_changed -ne 1) {
+  throw "Comparison summary is invalid"
+}
+$comparisonText = Get-Content -Raw $comparisonReport
+if ($comparisonText.Contains("baseline-demo-token") -or
+    $comparisonText.Contains("candidate-demo-token")) {
+  throw "Comparison report exposed a query token"
+}
+
 $previousErrorAction = $ErrorActionPreference
 $ErrorActionPreference = "Continue"
 moon run cmd/main -- verify examples/sample.har 2>$null | Out-Null
@@ -140,6 +172,17 @@ $unsafeVerificationCode = $LASTEXITCODE
 $ErrorActionPreference = $previousErrorAction
 if ($unsafeVerificationCode -eq 0) {
   throw "Verification accepted an unsafe trace"
+}
+
+$ErrorActionPreference = "Continue"
+moon run cmd/main -- compare `
+  examples/compare-baseline.har `
+  examples/compare-candidate.har `
+  --strict 2>$null | Out-Null
+$strictComparisonCode = $LASTEXITCODE
+$ErrorActionPreference = $previousErrorAction
+if ($strictComparisonCode -eq 0) {
+  throw "Strict comparison accepted changed traces"
 }
 
 Write-Host "TraceVeil smoke test passed."

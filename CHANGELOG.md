@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.7.0 - 2026-12-11
+
+- Added `compare` for baseline/candidate HAR regression analysis.
+- Added method/host/path matching without exposing query parameters.
+- Added added, removed, status-change, and significant-duration-change reports.
+- Added structured JSON comparison output and a `--strict` CI gate.
+- Added endpoint comparison fixtures and query-token privacy tests.
+
 ## 0.6.0 - 2026-12-11
 
 - Added the `verify` command for sanitized HAR safety gates.

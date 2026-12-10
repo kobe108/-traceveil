@@ -31,6 +31,17 @@ moon run cmd/main -- verify "$tmp_dir/sample.safe.har" \
   --format json \
   --report "$tmp_dir/sample.verification.json"
 
+moon run cmd/main -- compare \
+  examples/compare-baseline.har \
+  examples/compare-candidate.har \
+  --format json \
+  --report "$tmp_dir/comparison.json"
+
+moon run cmd/main -- compare \
+  examples/compare-baseline.har \
+  examples/compare-candidate.har \
+  --report "$tmp_dir/comparison.md"
+
 for forbidden in \
   tok_live_demo_123 \
   cookie-session-demo \
@@ -122,8 +133,41 @@ do
   fi
 done
 
+for expected in \
+  '"changes": 4' \
+  '"added": 1' \
+  '"removed": 1' \
+  '"status_changed": 1' \
+  '"duration_changed": 1'
+do
+  if ! grep -F "$expected" "$tmp_dir/comparison.json" >/dev/null; then
+    echo "Comparison report is invalid: $expected" >&2
+    exit 1
+  fi
+done
+
+for forbidden in baseline-demo-token candidate-demo-token
+do
+  if grep -F "$forbidden" \
+    "$tmp_dir/comparison.json" \
+    "$tmp_dir/comparison.md"
+  then
+    echo "Comparison report exposed query token: $forbidden" >&2
+    exit 1
+  fi
+done
+
 if moon run cmd/main -- verify examples/sample.har >/dev/null 2>&1; then
   echo "Verification accepted an unsafe trace" >&2
+  exit 1
+fi
+
+if moon run cmd/main -- compare \
+  examples/compare-baseline.har \
+  examples/compare-candidate.har \
+  --strict >/dev/null 2>&1
+then
+  echo "Strict comparison accepted changed traces" >&2
   exit 1
 fi
 

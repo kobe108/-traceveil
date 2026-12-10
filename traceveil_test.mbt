@@ -238,6 +238,56 @@ test "entry selection removes unrelated entries and validates indexes" {
 }
 
 ///|
+test "har comparison reports endpoint status and duration changes" {
+  let baseline =
+    #|{"log":{"entries":[{"request":{"method":"GET","url":"https://api.example.com/a?token=baseline-secret","headers":[]},"response":{"status":200},"time":100},{"request":{"method":"POST","url":"https://api.example.com/b?token=baseline-secret","headers":[]},"response":{"status":200},"time":50},{"request":{"method":"DELETE","url":"https://api.example.com/gone?token=baseline-secret","headers":[]},"response":{"status":404},"time":10}]}}
+  let candidate =
+    #|{"log":{"entries":[{"request":{"method":"GET","url":"https://api.example.com/a?token=candidate-secret","headers":[]},"response":{"status":500},"time":200},{"request":{"method":"POST","url":"https://api.example.com/b?token=candidate-secret","headers":[]},"response":{"status":200},"time":52},{"request":{"method":"GET","url":"https://api.example.com/new?token=candidate-secret","headers":[]},"response":{"status":201},"time":20}]}}
+  let comparison = @traceveil.compare_har(
+    baseline,
+    candidate,
+    baseline_name="baseline.har",
+    candidate_name="candidate.har",
+  )
+  assert_eq(comparison.baseline_entries(), 3)
+  assert_eq(comparison.candidate_entries(), 3)
+  assert_eq(comparison.change_count(), 4)
+  assert_eq(comparison.added_count(), 1)
+  assert_eq(comparison.removed_count(), 1)
+  assert_eq(comparison.status_change_count(), 1)
+  assert_eq(comparison.duration_change_count(), 1)
+  assert_false(comparison.is_identical())
+
+  let report = comparison.report()
+  assert_true(report.contains("**changed**"))
+  assert_true(report.contains("GET"))
+  assert_true(report.contains("/a"))
+  assert_true(report.contains("status-changed"))
+  assert_true(report.contains("duration-changed"))
+  assert_false(report.contains("baseline-secret"))
+  assert_false(report.contains("candidate-secret"))
+
+  let json = comparison.json()
+  let parsed = @json.parse(json)
+  assert_true(parsed is Json::Object(_))
+  assert_true(json.contains("\"status_changed\": 1"))
+  assert_true(json.contains("\"duration_changed\": 1"))
+  assert_false(json.contains("baseline-secret"))
+  assert_false(json.contains("candidate-secret"))
+}
+
+///|
+test "identical har comparison reports no changes" {
+  let source =
+    #|{"log":{"entries":[{"request":{"method":"GET","url":"https://api.example.com/a?token=secret","headers":[]},"response":{"status":200},"time":100}]}}
+  let comparison = @traceveil.compare_har(source, source)
+  assert_true(comparison.is_identical())
+  assert_eq(comparison.change_count(), 0)
+  assert_true(comparison.report().contains("**identical**"))
+  assert_false(comparison.report().contains("secret"))
+}
+
+///|
 test "rule config parses custom fields and defaults" {
   let source =
     #|{"version":1,"sensitive_headers":["X-Company-Key"],"sensitive_query_keys":["customer_token"],"sensitive_body_keys":["account_number"],"allowed_keys":["trace_id"],"body_policy":"drop","redact_emails":false,"redact_ip_addresses":false}

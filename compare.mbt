@@ -1,0 +1,522 @@
+///|
+pub(all) enum TraceChangeKind {
+  Added
+  Removed
+  StatusChanged
+  DurationChanged
+} derive(Eq)
+
+///|
+pub extend TraceChangeKind with Eq::{not_equal, equal}
+
+///|
+pub struct TraceChange {
+  kind : TraceChangeKind
+  http_method : String
+  host : String
+  path : String
+  baseline_status : Int?
+  candidate_status : Int?
+  baseline_time : Double?
+  candidate_time : Double?
+}
+
+///|
+pub fn TraceChange::kind(self : TraceChange) -> TraceChangeKind {
+  self.kind
+}
+
+///|
+pub fn TraceChange::http_method(self : TraceChange) -> String {
+  self.http_method
+}
+
+///|
+pub fn TraceChange::host(self : TraceChange) -> String {
+  self.host
+}
+
+///|
+pub fn TraceChange::path(self : TraceChange) -> String {
+  self.path
+}
+
+///|
+pub fn TraceChange::baseline_status(self : TraceChange) -> Int? {
+  self.baseline_status
+}
+
+///|
+pub fn TraceChange::candidate_status(self : TraceChange) -> Int? {
+  self.candidate_status
+}
+
+///|
+pub fn TraceChange::baseline_time(self : TraceChange) -> Double? {
+  self.baseline_time
+}
+
+///|
+pub fn TraceChange::candidate_time(self : TraceChange) -> Double? {
+  self.candidate_time
+}
+
+///|
+pub impl Show for TraceChangeKind with fn to_string(self : TraceChangeKind) -> String {
+  match self {
+    Added => "added"
+    Removed => "removed"
+    StatusChanged => "status-changed"
+    DurationChanged => "duration-changed"
+  }
+}
+
+///|
+pub extend TraceChangeKind with Show::{to_string, output}
+
+///|
+pub struct TraceComparison {
+  baseline_name : String
+  candidate_name : String
+  baseline_entries : Int
+  candidate_entries : Int
+  changes : Array[TraceChange]
+}
+
+///|
+pub fn TraceComparison::baseline_name(self : TraceComparison) -> String {
+  self.baseline_name
+}
+
+///|
+pub fn TraceComparison::candidate_name(self : TraceComparison) -> String {
+  self.candidate_name
+}
+
+///|
+pub fn TraceComparison::baseline_entries(self : TraceComparison) -> Int {
+  self.baseline_entries
+}
+
+///|
+pub fn TraceComparison::candidate_entries(self : TraceComparison) -> Int {
+  self.candidate_entries
+}
+
+///|
+pub fn TraceComparison::changes(self : TraceComparison) -> Array[TraceChange] {
+  self.changes.copy()
+}
+
+///|
+pub fn TraceComparison::change_count(self : TraceComparison) -> Int {
+  self.changes.length()
+}
+
+///|
+pub fn TraceComparison::is_identical(self : TraceComparison) -> Bool {
+  self.changes.is_empty()
+}
+
+///|
+fn compare_count(comparison : TraceComparison, kind : TraceChangeKind) -> Int {
+  comparison.changes.iter().filter(fn(change) { change.kind == kind }).count()
+}
+
+///|
+pub fn TraceComparison::added_count(self : TraceComparison) -> Int {
+  compare_count(self, Added)
+}
+
+///|
+pub fn TraceComparison::removed_count(self : TraceComparison) -> Int {
+  compare_count(self, Removed)
+}
+
+///|
+pub fn TraceComparison::status_change_count(self : TraceComparison) -> Int {
+  compare_count(self, StatusChanged)
+}
+
+///|
+pub fn TraceComparison::duration_change_count(self : TraceComparison) -> Int {
+  compare_count(self, DurationChanged)
+}
+
+///|
+priv struct TraceEntrySnapshot {
+  http_method : String
+  host : String
+  path : String
+  status : Int
+  time : Double
+}
+
+///|
+fn ascii_upper(value : String) -> String {
+  let out = StringBuilder()
+  for char in value {
+    if char >= 'a' && char <= 'z' {
+      out.write_char((char.to_int() - 32).unsafe_to_char())
+    } else {
+      out.write_char(char)
+    }
+  }
+  out.to_string()
+}
+
+///|
+fn url_suffix_start(value : String) -> Int {
+  let query = value.find("?")
+  let fragment = value.find("#")
+  match query {
+    Some(query) =>
+      match fragment {
+        Some(fragment) => if query < fragment { query } else { fragment }
+        None => query
+      }
+    None =>
+      match fragment {
+        Some(fragment) => fragment
+        None => value.length()
+      }
+  }
+}
+
+///|
+fn split_request_url(value : String) -> (String, String) {
+  let limit = url_suffix_start(value)
+  let base = value[:limit].to_owned()
+  match base.find("://") {
+    Some(scheme_end) => {
+      let authority_start = scheme_end + 3
+      let authority_end = authority_end(base, authority_start, base.length())
+      let mut host = base[authority_start:authority_end].to_owned()
+      match last_at(host, 0, host.length()) {
+        Some(at) => host = host[at + 1:].to_owned()
+        None => ()
+      }
+      let path = if authority_end < base.length() {
+        base[authority_end:].to_owned()
+      } else {
+        "/"
+      }
+      (ascii_lower(host), path)
+    }
+    None => if base.has_prefix("/") { ("", base) } else { ("", "/" + base) }
+  }
+}
+
+///|
+fn entry_snapshot(
+  entry : Json,
+  index : Int,
+  source_name : String,
+) -> TraceEntrySnapshot raise {
+  let object = match entry {
+    Json::Object(object) => object
+    _ => fail("\{source_name}: entry \{index} must be an object")
+  }
+  let request = match object.get("request") {
+    Some(Json::Object(request)) => request
+    _ => fail("\{source_name}: entry \{index} is missing request")
+  }
+  let response = match object.get("response") {
+    Some(Json::Object(response)) => response
+    _ => fail("\{source_name}: entry \{index} is missing response")
+  }
+  let http_method = match request.get("method") {
+    Some(Json::String(value)) => ascii_upper(value)
+    _ => fail("\{source_name}: entry \{index} is missing request.method")
+  }
+  let url = match request.get("url") {
+    Some(Json::String(url)) => url
+    _ => fail("\{source_name}: entry \{index} is missing request.url")
+  }
+  let status = match response.get("status") {
+    Some(Json::Number(value, ..)) => value.to_int()
+    _ => fail("\{source_name}: entry \{index} is missing response.status")
+  }
+  let time = match object.get("time") {
+    Some(Json::Number(value, ..)) => value
+    _ => 0.0
+  }
+  let (host, path) = split_request_url(url)
+  { http_method, host, path, status, time, }
+}
+
+///|
+fn snapshots_from_har(
+  source : String,
+  source_name : String,
+) -> Array[TraceEntrySnapshot] raise {
+  let parsed = @json.parse(source)
+  let root = match parsed {
+    Json::Object(root) => root
+    _ => fail("\{source_name}: expected a HAR object")
+  }
+  let log = match root.get("log") {
+    Some(Json::Object(log)) => log
+    _ => fail("\{source_name}: missing log object")
+  }
+  let entries = match log.get("entries") {
+    Some(Json::Array(entries)) => entries
+    _ => fail("\{source_name}: log.entries must be an array")
+  }
+  let result = Array()
+  for index, entry in entries {
+    result.push(entry_snapshot(entry, index, source_name))
+  }
+  result
+}
+
+///|
+fn snapshot_key(entry : TraceEntrySnapshot) -> String {
+  entry.http_method + " " + entry.host + entry.path
+}
+
+///|
+fn find_candidate(
+  candidates : Array[TraceEntrySnapshot],
+  used : Array[Bool],
+  key : String,
+) -> Int? {
+  for index, candidate in candidates {
+    if !used[index] && snapshot_key(candidate) == key {
+      return Some(index)
+    }
+  }
+  None
+}
+
+///|
+fn duration_is_change(baseline : Double, candidate : Double) -> Bool {
+  let delta = candidate - baseline
+  let absolute = if delta < 0.0 { -delta } else { delta }
+  absolute >= 20.0 && (baseline <= 0.0 || absolute >= baseline * 0.2)
+}
+
+///|
+fn change_from_snapshot(
+  kind : TraceChangeKind,
+  entry : TraceEntrySnapshot,
+) -> TraceChange {
+  {
+    kind,
+    http_method: entry.http_method,
+    host: entry.host,
+    path: entry.path,
+    baseline_status: if kind == Removed {
+      Some(entry.status)
+    } else {
+      None
+    },
+    candidate_status: if kind == Added {
+      Some(entry.status)
+    } else {
+      None
+    },
+    baseline_time: if kind == Removed {
+      Some(entry.time)
+    } else {
+      None
+    },
+    candidate_time: if kind == Added {
+      Some(entry.time)
+    } else {
+      None
+    },
+  }
+}
+
+///|
+fn optional_change(
+  kind : TraceChangeKind,
+  baseline : TraceEntrySnapshot,
+  candidate : TraceEntrySnapshot,
+) -> TraceChange {
+  {
+    kind,
+    http_method: candidate.http_method,
+    host: candidate.host,
+    path: candidate.path,
+    baseline_status: Some(baseline.status),
+    candidate_status: Some(candidate.status),
+    baseline_time: Some(baseline.time),
+    candidate_time: Some(candidate.time),
+  }
+}
+
+///|
+/// Compare two sanitized HAR traces by method, host, path, status, and timing.
+pub fn compare_har(
+  baseline_source : String,
+  candidate_source : String,
+  baseline_name? : String = "baseline.har",
+  candidate_name? : String = "candidate.har",
+) -> TraceComparison raise {
+  let baseline = snapshots_from_har(baseline_source, baseline_name)
+  let candidate = snapshots_from_har(candidate_source, candidate_name)
+  let used = Array()
+  for _ in candidate {
+    used.push(false)
+  }
+  let changes = Array()
+  for baseline_entry in baseline {
+    match find_candidate(candidate, used, snapshot_key(baseline_entry)) {
+      Some(index) => {
+        used[index] = true
+        let candidate_entry = candidate[index]
+        if baseline_entry.status != candidate_entry.status {
+          changes.push(
+            optional_change(StatusChanged, baseline_entry, candidate_entry),
+          )
+        }
+        if duration_is_change(baseline_entry.time, candidate_entry.time) {
+          changes.push(
+            optional_change(DurationChanged, baseline_entry, candidate_entry),
+          )
+        }
+      }
+      None => changes.push(change_from_snapshot(Removed, baseline_entry))
+    }
+  }
+  for index, candidate_entry in candidate {
+    if !used[index] {
+      changes.push(change_from_snapshot(Added, candidate_entry))
+    }
+  }
+  {
+    baseline_name,
+    candidate_name,
+    baseline_entries: baseline.length(),
+    candidate_entries: candidate.length(),
+    changes,
+  }
+}
+
+///|
+fn json_optional_int(value : Int?) -> Json {
+  match value {
+    Some(value) => Json::number(value.to_double())
+    None => Json::null()
+  }
+}
+
+///|
+fn json_optional_double(value : Double?) -> Json {
+  match value {
+    Some(value) => Json::number(value)
+    None => Json::null()
+  }
+}
+
+///|
+fn change_json(change : TraceChange) -> Json {
+  let object = Map([])
+  object.set("kind", Json::string(change.kind.to_string()))
+  object.set("method", Json::string(change.http_method))
+  object.set("host", Json::string(change.host))
+  object.set("path", Json::string(change.path))
+  object.set("baseline_status", json_optional_int(change.baseline_status))
+  object.set("candidate_status", json_optional_int(change.candidate_status))
+  object.set("baseline_time", json_optional_double(change.baseline_time))
+  object.set("candidate_time", json_optional_double(change.candidate_time))
+  Json::object(object)
+}
+
+///|
+pub fn TraceComparison::json(self : TraceComparison) -> String {
+  let changes = Array()
+  for change in self.changes {
+    changes.push(change_json(change))
+  }
+  let tool = Map([])
+  tool.set("name", Json::string("TraceVeil"))
+  tool.set("version", Json::string("0.7.0"))
+  let summary = Map([])
+  summary.set(
+    "baseline_entries",
+    Json::number(self.baseline_entries.to_double()),
+  )
+  summary.set(
+    "candidate_entries",
+    Json::number(self.candidate_entries.to_double()),
+  )
+  summary.set("changes", Json::number(self.changes.length().to_double()))
+  summary.set("added", Json::number(self.added_count().to_double()))
+  summary.set("removed", Json::number(self.removed_count().to_double()))
+  summary.set(
+    "status_changed",
+    Json::number(self.status_change_count().to_double()),
+  )
+  summary.set(
+    "duration_changed",
+    Json::number(self.duration_change_count().to_double()),
+  )
+  let root = Map([])
+  root.set("schema_version", Json::number(1.0))
+  root.set("tool", Json::object(tool))
+  root.set("baseline", Json::string(self.baseline_name))
+  root.set("candidate", Json::string(self.candidate_name))
+  root.set("identical", Json::boolean(self.is_identical()))
+  root.set("summary", Json::object(summary))
+  root.set("changes", Json::array(changes))
+  Json::object(root).stringify(indent=2)
+}
+
+///|
+fn format_optional_int(value : Int?) -> String {
+  match value {
+    Some(value) => value.to_string()
+    None => "—"
+  }
+}
+
+///|
+fn format_optional_double(value : Double?) -> String {
+  match value {
+    Some(value) => {
+      let rounded = (value * 10.0).to_int().to_double() / 10.0
+      rounded.to_string() + " ms"
+    }
+    None => "—"
+  }
+}
+
+///|
+pub fn TraceComparison::report(self : TraceComparison) -> String {
+  let out = StringBuilder()
+  out.write_string("# TraceVeil HAR comparison\n\n")
+  out.write_string("- Baseline: `\{sanitize_markdown(self.baseline_name)}`\n")
+  out.write_string("- Candidate: `\{sanitize_markdown(self.candidate_name)}`\n")
+  out.write_string("- Baseline entries: \{self.baseline_entries}\n")
+  out.write_string("- Candidate entries: \{self.candidate_entries}\n")
+  out.write_string(
+    if self.is_identical() {
+      "- Result: **identical**\n\n"
+    } else {
+      "- Result: **changed**\n\n"
+    },
+  )
+  out.write_string(
+    "- Changes: \{self.change_count()} (\{self.added_count()} added, \{self.removed_count()} removed, \{self.status_change_count()} status, \{self.duration_change_count()} duration)\n\n",
+  )
+  if self.changes.is_empty() {
+    out.write_string(
+      "No endpoint, status, or significant duration changes were found.\n",
+    )
+  } else {
+    out.write_string("| Change | Method | Host | Path | Status | Time |\n")
+    out.write_string("|---|---|---|---|---|---|\n")
+    for change in self.changes {
+      out.write_string(
+        "| \{change.kind} | \{sanitize_markdown(change.http_method)} | `\{sanitize_markdown(change.host)}` | `\{sanitize_markdown(change.path)}` | \{format_optional_int(change.baseline_status)} → \{format_optional_int(change.candidate_status)} | \{format_optional_double(change.baseline_time)} → \{format_optional_double(change.candidate_time)} |\n",
+      )
+    }
+    out.write_string(
+      "\n> Request matching uses method, host, and path without query parameters. Duration changes are reported when the absolute difference is at least 20 ms and 20% of the baseline.\n",
+    )
+  }
+  out.to_string()
+}

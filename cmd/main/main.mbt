@@ -12,6 +12,8 @@ fn help_text() -> String {
   "  traceveil verify <safe.har> [--config <rules.json>]\n" +
   "                          [--format text|json] [--report <path>]\n" +
   "                          [--page <id> | --entry <index>]\n" +
+  "  traceveil compare <baseline.har> <candidate.har>\n" +
+  "                          [--format text|json] [--report <path>] [--strict]\n" +
   "  traceveil --help\n" +
   "  traceveil --version\n\n" +
   "Body policies:\n" +
@@ -26,6 +28,7 @@ fn help_text() -> String {
 struct Cli {
   command : String
   input : String
+  comparison_input : String?
   mut output : String?
   mut report_path : String?
   mut config_path : String?
@@ -109,9 +112,18 @@ fn parse_cli(args : Array[String]) -> Cli raise {
   }
   let command = args[0]
   let input = args[1]
+  let comparison_input = if command == "compare" {
+    if args.length() < 3 {
+      fail("compare requires <baseline.har> and <candidate.har>")
+    }
+    Some(args[2])
+  } else {
+    None
+  }
   let cli = {
     command,
     input,
+    comparison_input,
     output: None,
     report_path: None,
     config_path: None,
@@ -124,7 +136,7 @@ fn parse_cli(args : Array[String]) -> Cli raise {
     entry_index: None,
     strict: false,
   }
-  let mut index = 2
+  let mut index = if command == "compare" { 3 } else { 2 }
   while index < args.length() {
     match args[index] {
       "--out" | "-o" => {
@@ -212,6 +224,11 @@ fn parse_cli(args : Array[String]) -> Cli raise {
         Html => fail("HTML format is not available for the redact command")
         Text => ()
       }
+    "compare" =>
+      match cli.audit_format {
+        Html => fail("HTML format is not available for the compare command")
+        Text | Json => ()
+      }
     _ => ()
   }
   if cli.max_findings_set {
@@ -227,6 +244,24 @@ fn parse_cli(args : Array[String]) -> Cli raise {
   match (cli.page_id, cli.entry_index) {
     (Some(_), Some(_)) => fail("--page and --entry cannot be used together")
     _ => ()
+  }
+  if command == "compare" {
+    match cli.config_path {
+      Some(_) => fail("--config is not used by the compare command")
+      None => ()
+    }
+    if cli.body_explicit {
+      fail("--body is not used by the compare command")
+    }
+    match cli.output {
+      Some(_) => fail("--out is not used by the compare command")
+      None => ()
+    }
+    match (cli.page_id, cli.entry_index) {
+      (Some(_), _) | (_, Some(_)) =>
+        fail("--page and --entry are not used by the compare command")
+      (None, None) => ()
+    }
   }
   cli
 }
@@ -251,7 +286,58 @@ fn write_text(path : String, content : String, label : String) -> Unit {
 }
 
 ///|
+fn process_compare(cli : Cli) -> Unit {
+  let candidate_path = match cli.comparison_input {
+    Some(path) => path
+    None => abort("compare requires <baseline.har> and <candidate.har>")
+  }
+  let baseline_source = read_text(cli.input, "baseline HAR")
+  let candidate_source = read_text(candidate_path, "candidate HAR")
+  let comparison = @traceveil.compare_har(
+    baseline_source,
+    candidate_source,
+    baseline_name=cli.input,
+    candidate_name=candidate_path,
+  ) catch {
+    Failure(message) => abort(message)
+    _ => abort("Unable to compare the HAR inputs")
+  }
+  match cli.audit_format {
+    Json => {
+      let output = comparison.json()
+      match cli.report_path {
+        Some(path) => {
+          write_text(path, output, "JSON comparison report")
+          println("TraceVeil JSON comparison report written to \{path}")
+        }
+        None => println(output)
+      }
+    }
+    Text => {
+      match cli.report_path {
+        Some(path) => {
+          write_text(path, comparison.report(), "comparison report")
+          println("TraceVeil comparison report written to \{path}")
+        }
+        None => println(comparison.report())
+      }
+      println(
+        "Compared \{comparison.baseline_entries()} baseline entries with \{comparison.candidate_entries()} candidate entries; changes: \{comparison.change_count()}.",
+      )
+    }
+    Html => abort("HTML format is not available for compare")
+  }
+  if cli.strict && !comparison.is_identical() {
+    abort("Strict comparison failed: trace behavior changed")
+  }
+}
+
+///|
 fn process(cli : Cli) -> Unit {
+  if cli.command == "compare" {
+    process_compare(cli)
+    return
+  }
   let source = read_input(cli.input)
   let rules = match cli.config_path {
     None => @traceveil.RuleConfig::empty()
@@ -391,7 +477,7 @@ fn main {
     return
   }
   if all_args.length() == 2 && all_args[1] == "--version" {
-    println("TraceVeil 0.6.0")
+    println("TraceVeil 0.7.0")
     return
   }
   let args = if all_args.length() > 0 { all_args[1:].to_owned() } else { [] }
