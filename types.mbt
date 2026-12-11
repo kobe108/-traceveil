@@ -244,7 +244,7 @@ pub fn RedactionResult::audit_json(self : RedactionResult) -> String {
   }
   let tool = Map([])
   tool.set("name", Json::string("TraceVeil"))
-  tool.set("version", Json::string("0.9.0"))
+  tool.set("version", Json::string("0.10.0"))
   let summary = Map([])
   summary.set("entries", Json::number(self.entry_count.to_double()))
   summary.set("findings", Json::number(self.redaction_count.to_double()))
@@ -260,6 +260,249 @@ pub fn RedactionResult::audit_json(self : RedactionResult) -> String {
   root.set("clean", Json::boolean(self.is_clean()))
   root.set("summary", Json::object(summary))
   root.set("findings", Json::array(findings))
+  Json::object(root).stringify(indent=2)
+}
+
+///|
+fn sarif_rule_id(kind : FindingKind) -> String {
+  "traceveil/" + kind.to_string()
+}
+
+///|
+fn sarif_rule_index(kind : FindingKind) -> Int {
+  match kind {
+    Authorization => 0
+    Cookie => 1
+    ApiKey => 2
+    QuerySecret => 3
+    Email => 4
+    IpAddress => 5
+    BodySecret => 6
+    UrlCredential => 7
+    ServerIdentifier => 8
+    CustomRule => 9
+  }
+}
+
+///|
+fn sarif_rule_name(kind : FindingKind) -> String {
+  match kind {
+    Authorization => "Authorization credential"
+    Cookie => "Session cookie"
+    ApiKey => "API key"
+    QuerySecret => "Query credential"
+    Email => "Email address"
+    IpAddress => "Client IP address"
+    BodySecret => "Body credential"
+    UrlCredential => "URL user-info credential"
+    ServerIdentifier => "Server identifier"
+    CustomRule => "Organization-specific credential"
+  }
+}
+
+///|
+fn sarif_rule_help(kind : FindingKind) -> String {
+  match kind {
+    Authorization =>
+      "Remove authorization grants before sharing the trace and rotate exposed credentials."
+    Cookie =>
+      "Redact Cookie and Set-Cookie values, then rotate exposed session identifiers."
+    ApiKey =>
+      "Revoke exposed API keys and replace them with a stable redaction marker."
+    QuerySecret =>
+      "Move credentials and system identifiers out of URLs and rotate exposed query secrets."
+    Email =>
+      "Treat email addresses as personal data and redact them unless disclosure is explicitly approved."
+    IpAddress =>
+      "Review whether client IP addresses are necessary for the diagnostic scenario."
+    BodySecret =>
+      "Redact passwords, tokens, one-time codes, and credentials in request or response bodies."
+    UrlCredential =>
+      "Remove user-info credentials embedded in URLs and rotate the affected accounts."
+    ServerIdentifier =>
+      "Redact infrastructure identifiers unless they are required for diagnosis."
+    CustomRule =>
+      "Review the organization-specific rule match and rotate any exposed credential."
+  }
+}
+
+///|
+fn sarif_level(severity : Severity) -> String {
+  match severity {
+    High => "error"
+    Medium => "warning"
+    Low => "note"
+  }
+}
+
+///|
+fn sarif_hex_digit(value : Int) -> Char {
+  if value < 10 {
+    (value + '0'.to_int()).unsafe_to_char()
+  } else {
+    (value - 10 + 'A'.to_int()).unsafe_to_char()
+  }
+}
+
+///|
+fn sarif_uri_hex(char : Char) -> String {
+  let value = char.to_int()
+  let out = StringBuilder()
+  out.write_char('%')
+  out.write_char(sarif_hex_digit((value >> 4) & 15))
+  out.write_char(sarif_hex_digit(value & 15))
+  out.to_string()
+}
+
+///|
+fn sarif_artifact_uri(value : String) -> String {
+  let mut start = 0
+  let mut position = 0
+  for char in value {
+    if char == '/' || char == '\\' {
+      start = position + 1
+    }
+    position += 1
+  }
+  let basename = value[start:].to_owned()
+  let out = StringBuilder()
+  for char in basename {
+    match char {
+      ' ' | '"' | '#' | '%' | '?' | '[' | ']' =>
+        out.write_string(sarif_uri_hex(char))
+      '\\' => out.write_char('/')
+      _ => out.write_char(char)
+    }
+  }
+  out.to_string()
+}
+
+///|
+fn sarif_fingerprint(source_name : String, finding : Finding) -> String {
+  let identity = source_name +
+    "\n" +
+    finding.path +
+    "\n" +
+    finding.kind.to_string()
+  sha256_hex(identity)[:16].to_owned()
+}
+
+///|
+/// Render SARIF 2.1.0 for CI and security-code-scanning integrations.
+///
+/// Results contain safe HAR paths and markers, never the original values.
+pub fn RedactionResult::sarif_json(self : RedactionResult) -> String {
+  let rules = Array()
+  let kinds : Array[FindingKind] = [
+    Authorization,
+    Cookie,
+    ApiKey,
+    QuerySecret,
+    Email,
+    IpAddress,
+    BodySecret,
+    UrlCredential,
+    ServerIdentifier,
+    CustomRule,
+  ]
+  for kind in kinds {
+    let rule = Map([])
+    rule.set("id", Json::string(sarif_rule_id(kind)))
+    rule.set("name", Json::string(sarif_rule_name(kind)))
+    let short_description = Map([])
+    short_description.set("text", Json::string(sarif_rule_name(kind)))
+    rule.set("shortDescription", Json::object(short_description))
+    let help = Map([])
+    help.set("text", Json::string(sarif_rule_help(kind)))
+    rule.set("help", Json::object(help))
+    rule.set(
+      "helpUri",
+      Json::string("https://github.com/kobe108/-traceveil#what-it-detects"),
+    )
+    let configuration = Map([])
+    configuration.set("level", Json::string(sarif_level(severity_for(kind))))
+    rule.set("defaultConfiguration", Json::object(configuration))
+    rules.push(Json::object(rule))
+  }
+  let results = Array()
+  for finding in self.findings {
+    let artifact = Map([])
+    artifact.set("uri", Json::string(sarif_artifact_uri(self.source_name)))
+    let region = Map([])
+    region.set("startLine", Json::number(1.0))
+    region.set("startColumn", Json::number(1.0))
+    let physical = Map([])
+    physical.set("artifactLocation", Json::object(artifact))
+    physical.set("region", Json::object(region))
+    let logical = Map([])
+    logical.set("name", Json::string(finding.path))
+    logical.set("fullyQualifiedName", Json::string(finding.path))
+    logical.set("kind", Json::string("data"))
+    let location = Map([])
+    location.set("physicalLocation", Json::object(physical))
+    location.set("logicalLocations", Json::array([Json::object(logical)]))
+    let message = Map([])
+    message.set(
+      "text",
+      Json::string(
+        "TraceVeil detected a \{finding.kind.to_string()} value at \{finding.path}. The original value is intentionally omitted.",
+      ),
+    )
+    let fingerprints = Map([])
+    fingerprints.set(
+      "traceveil/v1",
+      Json::string(sarif_fingerprint(self.source_name, finding)),
+    )
+    let properties = Map([])
+    properties.set("category", Json::string(finding.kind.to_string()))
+    properties.set("severity", Json::string(finding.severity.to_string()))
+    properties.set("harPath", Json::string(finding.path))
+    properties.set("replacement", Json::string(finding.replacement))
+    let result = Map([])
+    result.set("ruleId", Json::string(sarif_rule_id(finding.kind)))
+    result.set(
+      "ruleIndex",
+      Json::number(sarif_rule_index(finding.kind).to_double()),
+    )
+    result.set("level", Json::string(sarif_level(finding.severity)))
+    result.set("message", Json::object(message))
+    result.set("locations", Json::array([Json::object(location)]))
+    result.set("partialFingerprints", Json::object(fingerprints))
+    result.set("properties", Json::object(properties))
+    results.push(Json::object(result))
+  }
+  let invocation = Map([])
+  invocation.set("executionSuccessful", Json::boolean(true))
+  let run_properties = Map([])
+  run_properties.set("source", Json::string(self.source_name))
+  run_properties.set("selection", Json::string(self.selection.description()))
+  run_properties.set("entries", Json::number(self.entry_count.to_double()))
+  run_properties.set("findings", Json::number(self.redaction_count.to_double()))
+  run_properties.set("clean", Json::boolean(self.is_clean()))
+  let driver = Map([])
+  driver.set("name", Json::string("TraceVeil"))
+  driver.set("version", Json::string("0.10.0"))
+  driver.set("semanticVersion", Json::string("0.10.0"))
+  driver.set(
+    "informationUri",
+    Json::string("https://github.com/kobe108/-traceveil"),
+  )
+  driver.set("rules", Json::array(rules))
+  let tool = Map([])
+  tool.set("driver", Json::object(driver))
+  let run = Map([])
+  run.set("tool", Json::object(tool))
+  run.set("invocations", Json::array([Json::object(invocation)]))
+  run.set("results", Json::array(results))
+  run.set("columnKind", Json::string("unicodeCodePoints"))
+  run.set("properties", Json::object(run_properties))
+  let root = Map([])
+  root.set(
+    "$schema",
+    Json::string("https://json.schemastore.org/sarif-2.1.0.json"),
+  )
+  root.set("version", Json::string("2.1.0"))
+  root.set("runs", Json::array([Json::object(run)]))
   Json::object(root).stringify(indent=2)
 }
 
@@ -314,7 +557,7 @@ pub fn RedactionResult::receipt_json(
 ) -> String {
   let tool = Map([])
   tool.set("name", Json::string("TraceVeil"))
-  tool.set("version", Json::string("0.9.0"))
+  tool.set("version", Json::string("0.10.0"))
   let source = Map([])
   source.set("name", Json::string(self.source_name))
   source.set("sha256", Json::string(self.source_sha256))

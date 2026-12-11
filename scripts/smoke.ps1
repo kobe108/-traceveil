@@ -24,12 +24,25 @@ moon run cmd/main -- audit examples/sample.har `
   --max-findings 2 `
   --report $auditHtml
 
+$auditSarif = Join-Path $tmpDir "sample.audit.sarif"
+moon run cmd/main -- audit examples/sample.har `
+  --format sarif `
+  --report $auditSarif
+
 $verificationJson = Join-Path $tmpDir "sample.verification.json"
 moon run cmd/main -- verify (Join-Path $tmpDir "sample.safe.har") `
   --format json `
   --report $verificationJson
 if ($LASTEXITCODE -ne 0) {
   throw "Verification failed for a sanitized trace"
+}
+
+$verificationSarif = Join-Path $tmpDir "sample.verification.sarif"
+moon run cmd/main -- verify (Join-Path $tmpDir "sample.safe.har") `
+  --format sarif `
+  --report $verificationSarif
+if ($LASTEXITCODE -ne 0) {
+  throw "SARIF verification failed for a sanitized trace"
 }
 
 $comparisonJson = Join-Path $tmpDir "comparison.json"
@@ -82,7 +95,8 @@ $forbidden = @(
 $files = @(
   (Join-Path $tmpDir "sample.safe.har"),
   (Join-Path $tmpDir "sample.report.md"),
-  (Join-Path $tmpDir "sample.receipt.json")
+  (Join-Path $tmpDir "sample.receipt.json"),
+  $auditSarif
 )
 
 foreach ($value in $forbidden) {
@@ -145,6 +159,25 @@ foreach ($value in $forbidden) {
   }
 }
 
+$sarif = Get-Content -Raw $auditSarif | ConvertFrom-Json
+if ($sarif.version -ne "2.1.0" -or
+    $sarif.runs.Count -ne 1 -or
+    $sarif.runs[0].tool.driver.name -ne "TraceVeil" -or
+    $sarif.runs[0].tool.driver.semanticVersion -ne "0.10.0" -or
+    $sarif.runs[0].tool.driver.rules.Count -ne 10 -or
+    $sarif.runs[0].results.Count -ne 12 -or
+    $sarif.runs[0].properties.clean -ne $false) {
+  throw "SARIF audit document is invalid"
+}
+$ruleIds = @($sarif.runs[0].tool.driver.rules | ForEach-Object id)
+foreach ($result in $sarif.runs[0].results) {
+  if ($ruleIds -notcontains $result.ruleId -or
+      $result.locations.Count -ne 1 -or
+      [string]::IsNullOrEmpty($result.partialFingerprints.'traceveil/v1')) {
+    throw "SARIF result metadata is invalid"
+  }
+}
+
 $pageText = Get-Content -Raw $pageSafe
 if (-not $pageText.Contains("page_checkout")) {
   throw "Page selection removed the requested page"
@@ -161,6 +194,13 @@ if (-not (Get-Content -Raw $pageReport).Contains("Selection: ``page: page_checko
 $verification = Get-Content -Raw $verificationJson | ConvertFrom-Json
 if ($verification.clean -ne $true -or $verification.summary.findings -ne 0) {
   throw "Verification report is not clean"
+}
+
+$verificationSarifData = Get-Content -Raw $verificationSarif | ConvertFrom-Json
+if ($verificationSarifData.version -ne "2.1.0" -or
+    $verificationSarifData.runs[0].results.Count -ne 0 -or
+    $verificationSarifData.runs[0].properties.clean -ne $true) {
+  throw "SARIF verification document is invalid"
 }
 
 $receipt = Get-Content -Raw (Join-Path $tmpDir "sample.receipt.json") | ConvertFrom-Json

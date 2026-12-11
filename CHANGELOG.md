@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.10.0 - 2026-12-11
+
+- Added SARIF 2.1.0 output for `audit --format sarif`.
+- Added SARIF output for clean and failing `verify --format sarif` runs.
+- Added stable `traceveil/v1` finding fingerprints for deduplication.
+- Added ten rule descriptors with remediation help and severity mapping.
+- Added validated SARIF examples and end-to-end smoke coverage.
+
 ## 0.9.0 - 2026-12-11
 
 - Added deterministic redaction receipts with input/output SHA-256 digests.

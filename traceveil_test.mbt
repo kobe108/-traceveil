@@ -158,6 +158,93 @@ test "json audit output is structured and secret-free" {
 }
 
 ///|
+test "sarif audit output is standard secret-free and reviewable" {
+  let source =
+    #|{"log":{"entries":[{"request":{"url":"https://api.example.com/?token=sarif-query-secret","headers":[{"name":"Authorization","value":"Bearer sarif-header-secret"}],"queryString":[],"cookies":[],"headersSize":0,"bodySize":0},"response":{"status":200,"headers":[],"cookies":[],"content":{"mimeType":"application/json","text":"{\"email\":\"sarif@example.com\"}"},"headersSize":0,"bodySize":0},"timings":{},"serverIPAddress":"198.51.100.42"}]}}
+  let result = @traceveil.sanitize_har(
+    source,
+    source_name="reports\\ci trace.har",
+  )
+  let sarif = result.sarif_json()
+  let parsed = @json.parse(sarif)
+  assert_true(parsed is Json::Object(_))
+  assert_true(
+    sarif.contains(
+      "\"$schema\": \"https://json.schemastore.org/sarif-2.1.0.json\"",
+    ),
+  )
+  assert_true(sarif.contains("\"version\": \"2.1.0\""))
+  assert_true(sarif.contains("\"name\": \"TraceVeil\""))
+  assert_true(sarif.contains("\"semanticVersion\": \"0.10.0\""))
+  assert_true(sarif.contains("\"ruleId\": \"traceveil/authorization\""))
+  assert_true(sarif.contains("\"ruleId\": \"traceveil/query-secret\""))
+  assert_true(sarif.contains("\"level\": \"error\""))
+  assert_true(sarif.contains("\"level\": \"warning\""))
+  assert_true(sarif.contains("\"level\": \"note\""))
+  assert_true(sarif.contains("\"uri\": \"ci%20trace.har\""))
+  assert_true(sarif.contains("\"traceveil/v1\":"))
+  assert_true(sarif.contains("\"harPath\":"))
+  assert_false(sarif.contains("sarif-query-secret"))
+  assert_false(sarif.contains("sarif-header-secret"))
+  assert_false(sarif.contains("sarif@example.com"))
+  assert_false(sarif.contains("198.51.100.42"))
+}
+
+///|
+test "sarif results retain deterministic fingerprints and rule metadata" {
+  let source =
+    #|{"log":{"entries":[{"request":{"url":"https://api.example.com/?token=sarif-stable-secret","headers":[],"queryString":[],"cookies":[],"headersSize":0,"bodySize":0},"response":{"status":200,"headers":[],"cookies":[],"content":{"mimeType":"text/plain","text":""},"headersSize":0,"bodySize":0},"timings":{}}]}}
+  let result = @traceveil.sanitize_har(source, source_name="stable.har")
+  let first = result.sarif_json()
+  let second = result.sarif_json()
+  assert_eq(first, second)
+  let root = match @json.parse(first) {
+    Json::Object(root) => root
+    _ => abort("Expected a SARIF object")
+  }
+  let runs = match root.get("runs") {
+    Some(Json::Array(runs)) => runs
+    _ => abort("Expected SARIF runs")
+  }
+  assert_eq(runs.length(), 1)
+  let run = match runs[0] {
+    Json::Object(run) => run
+    _ => abort("Expected a SARIF run")
+  }
+  let results = match run.get("results") {
+    Some(Json::Array(results)) => results
+    _ => abort("Expected SARIF results")
+  }
+  assert_eq(results.length(), result.redaction_count())
+  let tool = match run.get("tool") {
+    Some(Json::Object(tool)) => tool
+    _ => abort("Expected a SARIF tool")
+  }
+  let driver = match tool.get("driver") {
+    Some(Json::Object(driver)) => driver
+    _ => abort("Expected a SARIF driver")
+  }
+  let rules = match driver.get("rules") {
+    Some(Json::Array(rules)) => rules
+    _ => abort("Expected SARIF rules")
+  }
+  assert_eq(rules.length(), 10)
+}
+
+///|
+test "clean SARIF verification output has no findings" {
+  let source =
+    #|{"log":{"entries":[{"request":{"url":"https://api.example.com/?token=clean-sarif-secret","headers":[],"queryString":[],"cookies":[],"headersSize":0,"bodySize":0},"response":{"status":200,"headers":[],"cookies":[],"content":{"mimeType":"text/plain","text":""},"headersSize":0,"bodySize":0},"timings":{}}]}}
+  let sanitized = @traceveil.sanitize_har(source).sanitized_har()
+  let verification = @traceveil.verify_har(sanitized, source_name="clean.har")
+  assert_true(verification.is_clean())
+  let sarif = verification.sarif_json()
+  assert_true(sarif.contains("\"results\": []"))
+  assert_true(sarif.contains("\"clean\": true"))
+  assert_false(sarif.contains("clean-sarif-secret"))
+}
+
+///|
 test "html audit output is escaped, bounded, and secret-free" {
   let source =
     #|{"log":{"entries":[{"request":{"url":"https://api.example.com/?token=query-secret-html","headers":[{"name":"Authorization","value":"Bearer header-secret-html"}],"queryString":[],"cookies":[],"headersSize":0,"bodySize":0},"response":{"status":200,"headers":[],"cookies":[],"content":{"mimeType":"application/json","text":"{\"email\":\"alice@example.com\"}"},"headersSize":0,"bodySize":0},"timings":{}}]}}

@@ -239,7 +239,7 @@ The schema includes:
   "schema_version": 1,
   "tool": {
     "name": "TraceVeil",
-    "version": "0.9.0"
+    "version": "0.10.0"
   },
   "source": "trace.har",
   "selection": "all",
@@ -259,6 +259,37 @@ The schema includes:
 Each finding contains `index`, `severity`, `category`, `path`, and the safe `replacement` marker. Original sensitive values are never included.
 
 See the checked-in [sample JSON audit](examples/sample.audit.json).
+
+### SARIF for CI and code scanning
+
+Generate a SARIF 2.1.0 report for CI, GitHub Code Scanning, or another security platform:
+
+```bash
+moon run cmd/main -- audit trace.har \
+  --format sarif \
+  --report trace.sarif
+```
+
+Use the same format as a machine-readable verification gate:
+
+```bash
+moon run cmd/main -- verify trace.safe.har \
+  --format sarif \
+  --report verification.sarif
+```
+
+The SARIF report:
+
+- declares the official SARIF 2.1.0 schema;
+- maps `high`, `medium`, and `low` findings to `error`, `warning`, and `note`;
+- publishes stable rule identifiers and remediation help for all ten finding categories;
+- carries the HAR path in both physical and logical locations;
+- adds a deterministic `traceveil/v1` partial fingerprint for deduplication;
+- includes safe redaction markers, but never the original sensitive value.
+
+A clean verification run produces an empty `results` array. A failing verification still writes the report before exiting non-zero, so CI can upload the SARIF and fail the job.
+
+See the checked-in [sample SARIF audit](examples/sample.audit.sarif).
 
 ### HTML audit output
 
@@ -376,6 +407,7 @@ The current implementation includes:
 - project-specific JSON rules and allowlists
 - Markdown audit reports
 - structured JSON audit reports for CI
+- SARIF 2.1.0 reports for CI and code scanning
 - bounded, script-free HTML audit reports
 - page-level and entry-level trace selection
 - pass/fail verification gates for sanitized traces
@@ -384,7 +416,7 @@ The current implementation includes:
 - automated tests covering the main redaction paths
 - a checked-in end-to-end HAR example and report
 
-The `0.9.0` release adds automatic post-redaction verification and deterministic SHA-256 receipts. The next steps are tracked in [docs/PROPOSAL.md](docs/PROPOSAL.md).
+The `0.10.0` release adds SARIF 2.1.0 audit and verification output with stable finding fingerprints. The next steps are tracked in [docs/PROPOSAL.md](docs/PROPOSAL.md).
 
 ## Development
 

@@ -3,14 +3,14 @@ fn help_text() -> String {
   "TraceVeil - make browser HAR traces safe to share\n\n" +
   "Usage:\n" +
   "  traceveil audit <input.har> [--config <rules.json>]\n" +
-  "                           [--format text|json|html]\n" +
+  "                           [--format text|json|html|sarif]\n" +
   "                           [--max-findings <0-250>] [--report <path>]\n" +
   "                           [--page <id> | --entry <index>] [--strict]\n" +
   "  traceveil redact <input.har> --out <safe.har> [--report <path.md>]\n" +
   "                          [--config <rules.json>] [--body redact|drop|keep]\n" +
   "                          [--page <id> | --entry <index>] [--receipt <path.json>]\n" +
   "  traceveil verify <safe.har> [--config <rules.json>]\n" +
-  "                          [--format text|json] [--report <path>]\n" +
+  "                          [--format text|json|sarif] [--report <path>]\n" +
   "                          [--page <id> | --entry <index>]\n" +
   "  traceveil compare <baseline.har> <candidate.har>\n" +
   "                          [--format text|json|html]\n" +
@@ -51,6 +51,7 @@ enum AuditFormat {
   Text
   Json
   Html
+  Sarif
 }
 
 ///|
@@ -69,6 +70,7 @@ fn parse_audit_format(value : String) -> AuditFormat raise {
     "text" => Text
     "json" => Json
     "html" => Html
+    "sarif" => Sarif
     _ => fail("Unknown audit format: \{value}")
   }
 }
@@ -256,17 +258,19 @@ fn parse_cli(args : Array[String]) -> Cli raise {
     "verify" =>
       match cli.audit_format {
         Html => fail("HTML format is not available for the verify command")
-        Text | Json => ()
+        Text | Json | Sarif => ()
       }
     "redact" =>
       match cli.audit_format {
         Json => fail("JSON format is not available for the redact command")
         Html => fail("HTML format is not available for the redact command")
+        Sarif => fail("SARIF format is not available for the redact command")
         Text => ()
       }
     "compare" =>
       match cli.audit_format {
         Text | Json | Html => ()
+        Sarif => fail("SARIF format is not available for the compare command")
       }
     _ => ()
   }
@@ -392,6 +396,7 @@ fn process_compare(cli : Cli) -> Unit {
         None => println(output)
       }
     }
+    Sarif => abort("SARIF format is not available for the compare command")
   }
   if cli.strict && !comparison.is_identical() {
     abort("Strict comparison failed: trace behavior changed")
@@ -462,6 +467,16 @@ fn process(cli : Cli) -> Unit {
             None => println(output)
           }
         }
+        Sarif => {
+          let output = result.sarif_json()
+          match cli.report_path {
+            Some(path) => {
+              write_text(path, output, "SARIF audit report")
+              println("TraceVeil SARIF audit report written to \{path}")
+            }
+            None => println(output)
+          }
+        }
         Text => {
           match cli.report_path {
             Some(path) => {
@@ -508,6 +523,16 @@ fn process(cli : Cli) -> Unit {
           println("Selection: \{selection.description()}")
         }
         Html => ()
+        Sarif => {
+          let output = result.sarif_json()
+          match cli.report_path {
+            Some(path) => {
+              write_text(path, output, "SARIF verification report")
+              println("TraceVeil SARIF verification report written to \{path}")
+            }
+            None => println(output)
+          }
+        }
       }
       if !clean {
         abort("TraceVeil verification failed: sensitive values remain")
@@ -566,7 +591,7 @@ fn main {
     return
   }
   if all_args.length() == 2 && all_args[1] == "--version" {
-    println("TraceVeil 0.9.0")
+    println("TraceVeil 0.10.0")
     return
   }
   let args = if all_args.length() > 0 { all_args[1:].to_owned() } else { [] }

@@ -19,6 +19,10 @@ moon run cmd/main -- audit examples/sample.har \
   --report "$tmp_dir/sample.audit.json"
 
 moon run cmd/main -- audit examples/sample.har \
+  --format sarif \
+  --report "$tmp_dir/sample.audit.sarif"
+
+moon run cmd/main -- audit examples/sample.har \
   --format html \
   --max-findings 2 \
   --report "$tmp_dir/sample.audit.html"
@@ -31,6 +35,10 @@ moon run cmd/main -- redact examples/multi-page.har \
 moon run cmd/main -- verify "$tmp_dir/sample.safe.har" \
   --format json \
   --report "$tmp_dir/sample.verification.json"
+
+moon run cmd/main -- verify "$tmp_dir/sample.safe.har" \
+  --format sarif \
+  --report "$tmp_dir/sample.verification.sarif"
 
 moon run cmd/main -- compare \
   examples/compare-baseline.har \
@@ -64,7 +72,8 @@ do
   if grep -F "$forbidden" \
     "$tmp_dir/sample.safe.har" \
     "$tmp_dir/sample.report.md" \
-    "$tmp_dir/sample.receipt.json"
+    "$tmp_dir/sample.receipt.json" \
+    "$tmp_dir/sample.audit.sarif"
   then
     echo "Sensitive sample value remained after redaction: $forbidden" >&2
     exit 1
@@ -83,6 +92,26 @@ do
     exit 1
   fi
 done
+
+for expected in \
+  '"version": "2.1.0"' \
+  '"name": "TraceVeil"' \
+  '"semanticVersion": "0.10.0"' \
+  '"traceveil/v1":'
+do
+  if ! grep -F "$expected" "$tmp_dir/sample.audit.sarif" >/dev/null; then
+    echo "SARIF audit metadata is invalid: $expected" >&2
+    exit 1
+  fi
+done
+if [ "$(grep -c '"ruleId":' "$tmp_dir/sample.audit.sarif")" -ne 12 ]; then
+  echo "SARIF audit result count is invalid" >&2
+  exit 1
+fi
+if ! grep -F '"results": []' "$tmp_dir/sample.verification.sarif" >/dev/null; then
+  echo "Clean SARIF verification should have no results" >&2
+  exit 1
+fi
 
 for forbidden in \
   custom-header-secret \

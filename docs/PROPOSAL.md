@@ -84,6 +84,12 @@ TraceVeil does not attempt to replace those packages. Its contribution is the en
 - Record input/output SHA-256 digests, policy, selection, and finding counts.
 - Resolve the receipt and sanitized file without timestamps or random state.
 
+### SARIF review integration
+
+- Emit SARIF 2.1.0 from both audit and verification commands.
+- Map categories and severities to stable rules without exposing original values.
+- Add deterministic partial fingerprints for CI deduplication.
+
 ### HAR regression comparison
 
 - Compare sanitized traces by method, host, and path.
