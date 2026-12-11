@@ -170,7 +170,7 @@ fn classify_header(key : String, options : RedactionOptions) -> FindingKind? {
 
 ///|
 fn marker(kind : FindingKind, original : String) -> String {
-  let fingerprint = original.hash().reinterpret_as_uint().to_string()
+  let fingerprint = sha256_hex(original)[:8].to_owned()
   "[REDACTED:\{kind}:\{fingerprint}]"
 }
 

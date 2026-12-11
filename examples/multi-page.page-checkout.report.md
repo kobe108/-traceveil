@@ -9,10 +9,10 @@
 
 | # | Severity | Category | HAR path | Replacement |
 |---|---|---|---|---|
-| 1 | high | query-secret | `log.entries[0].request.url` | `https://api.example.com/checkout?token=[REDACTED:query-secret:2117411852]` |
-| 2 | high | query-secret | `log.entries[0].request.queryString[0].value` | `[REDACTED:query-secret:2117411852]` |
-| 3 | medium | email | `log.entries[0].request.postData.text.email` | `[REDACTED:email:1797998562]` |
-| 4 | high | query-secret | `log.entries[1].request.url` | `https://api.example.com/orders/latest?access_token=[REDACTED:query-secret:1570569729]` |
-| 5 | high | query-secret | `log.entries[1].request.queryString[0].value` | `[REDACTED:query-secret:1570569729]` |
+| 1 | high | query-secret | `log.entries[0].request.url` | `https://api.example.com/checkout?token=[REDACTED:query-secret:17c98b67]` |
+| 2 | high | query-secret | `log.entries[0].request.queryString[0].value` | `[REDACTED:query-secret:17c98b67]` |
+| 3 | medium | email | `log.entries[0].request.postData.text.email` | `[REDACTED:email:6a6c2619]` |
+| 4 | high | query-secret | `log.entries[1].request.url` | `https://api.example.com/orders/latest?access_token=[REDACTED:query-secret:00142ca6]` |
+| 5 | high | query-secret | `log.entries[1].request.queryString[0].value` | `[REDACTED:query-secret:00142ca6]` |
 
 > TraceVeil is a deterministic best-effort sanitizer. Review the output before publishing it; it cannot prove that every secret has been removed.

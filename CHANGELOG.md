@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.9.0 - 2026-12-11
+
+- Added deterministic redaction receipts with input/output SHA-256 digests.
+- Added policy, selection, findings, and verification metadata to receipts.
+- Made `redact` automatically verify sanitized output before writing.
+- Added the optional `redact --receipt <path>` CLI flag.
+- Added digest, policy, secret-free, and option-scope tests.
+- Replaced unstable runtime string hashes with fixed SHA-256 marker prefixes.
+
 ## 0.8.0 - 2026-12-11
 
 - Fixed CI against MoonBit formatter drift by normalizing formatting before checks.

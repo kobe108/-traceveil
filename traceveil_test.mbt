@@ -13,6 +13,14 @@ test "text detection is deterministic and removes common identifiers" {
 }
 
 ///|
+test "redaction fingerprint uses stable sha256 prefix" {
+  assert_eq(
+    @traceveil.sanitize_text("Bearer hello"),
+    "Bearer [REDACTED:authorization:2cf24dba]",
+  )
+}
+
+///|
 test "url sanitizer keeps routing data and redacts credentials" {
   let input = "https://api.example.com/v1/orders?access_token=secret-token&page=2#rows"
   let output = @traceveil.sanitize_url(input)
@@ -307,6 +315,34 @@ test "html comparison is escaped and bounded" {
   let zero = comparison.html(max_changes=0)
   assert_true(zero.contains("Showing 0 of 1 changes"))
   assert_false(zero.contains("<tr><td class=\"kind\">"))
+}
+
+///|
+test "redaction receipt contains deterministic digests and policy" {
+  let source =
+    #|{"log":{"entries":[{"request":{"url":"https://api.example.com/?token=receipt-secret","headers":[],"queryString":[],"cookies":[],"headersSize":0,"bodySize":0},"response":{"status":200,"headers":[],"cookies":[],"content":{"mimeType":"text/plain","text":""},"headersSize":0,"bodySize":0},"timings":{}}]}}
+  let options = @traceveil.RedactionOptions::new(body_policy=@traceveil.Drop)
+  let result = @traceveil.sanitize_har(
+    source,
+    source_name="receipt-input.har",
+    options~,
+  )
+  assert_eq(result.source_sha256().length(), 64)
+  let receipt = result.receipt_json(
+    output_name="receipt-output.har",
+    verified=true,
+  )
+  let parsed = @json.parse(receipt)
+  assert_true(parsed is Json::Object(_))
+  assert_true(receipt.contains("\"schema_version\": 1"))
+  assert_true(receipt.contains("\"name\": \"receipt-input.har\""))
+  assert_true(receipt.contains("\"name\": \"receipt-output.har\""))
+  assert_true(receipt.contains("\"body_policy\": \"drop\""))
+  assert_true(receipt.contains("\"verified\": true"))
+  assert_true(
+    receipt.contains("\"sha256\": \"" + result.source_sha256() + "\""),
+  )
+  assert_false(receipt.contains("receipt-secret"))
 }
 
 ///|

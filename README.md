@@ -38,10 +38,10 @@ Header names and harmless request data remain visible. For example:
 
 ```text
 Before: /orders?access_token=tok_live_123&page=2
-After:  /orders?access_token=[REDACTED:query-secret:622228168]&page=2
+After:  /orders?access_token=[REDACTED:query-secret:00142ca6]&page=2
 ```
 
-The numeric suffix is deterministic: the same input value receives the same marker within and across runs. A security-critical tool should not claim that deterministic hashing is cryptographic anonymization, so TraceVeil labels it as redaction rather than anonymity.
+The suffix is the first 8 hex characters of SHA-256, so the same input value receives the same marker across runs and toolchain builds. A security-critical tool should not claim that deterministic hashing is cryptographic anonymization, so TraceVeil labels it as redaction rather than anonymity.
 
 ## Quick start
 
@@ -81,7 +81,8 @@ Create a sanitized trace and report:
 ```bash
 moon run cmd/main -- redact examples/sample.har \
   --out examples/sample.safe.har \
-  --report examples/sample.report.md
+  --report examples/sample.report.md \
+  --receipt examples/sample.receipt.json
 ```
 
 Use a stricter body policy:
@@ -150,6 +151,30 @@ Verification supports the same `--config`, `--page`, and `--entry` options as th
 
 Verification is limited to the active rule set. It cannot prove that unknown or proprietary secret formats are absent.
 
+### Verifiable redaction receipt
+
+Generate a deterministic receipt together with the sanitized HAR:
+
+```bash
+moon run cmd/main -- redact trace.har \
+  --out trace.safe.har \
+  --receipt trace.receipt.json
+```
+
+Before writing output, `redact` re-scans the sanitized document with the same policy. The receipt records:
+
+- schema and tool versions;
+- source and output filenames;
+- source and output SHA-256 digests;
+- entry counts and selection;
+- body policy and detection switches;
+- finding and severity totals;
+- automatic verification status.
+
+SHA-256 proves file identity, not anonymity. The inputs and outputs are not uploaded anywhere.
+
+See the checked-in [sample receipt](examples/sample.receipt.json).
+
 ### Compare two traces
 
 Compare a baseline and candidate HAR:
@@ -214,7 +239,7 @@ The schema includes:
   "schema_version": 1,
   "tool": {
     "name": "TraceVeil",
-    "version": "0.8.0"
+    "version": "0.9.0"
   },
   "source": "trace.har",
   "selection": "all",
@@ -345,7 +370,7 @@ See [SECURITY.md](SECURITY.md) for reporting vulnerabilities.
 
 The current implementation includes:
 
-- standard-library-only core logic
+- core logic in MoonBit with the official `moonbitlang/x` library
 - a native CLI backed by `moonbitlang/x/fs`
 - deterministic text, URL, header, cookie, query, and JSON-body redaction
 - project-specific JSON rules and allowlists
@@ -355,10 +380,11 @@ The current implementation includes:
 - page-level and entry-level trace selection
 - pass/fail verification gates for sanitized traces
 - baseline/candidate HAR regression comparison
+- deterministic redaction receipts with SHA-256 digests
 - automated tests covering the main redaction paths
 - a checked-in end-to-end HAR example and report
 
-The `0.8.0` release adds bounded HTML comparison reports and pins CI to the tested MoonBit toolchain. The next steps are tracked in [docs/PROPOSAL.md](docs/PROPOSAL.md).
+The `0.9.0` release adds automatic post-redaction verification and deterministic SHA-256 receipts. The next steps are tracked in [docs/PROPOSAL.md](docs/PROPOSAL.md).
 
 ## Development
 

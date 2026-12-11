@@ -85,6 +85,12 @@ pub struct RedactionResult {
   redaction_count : Int
   source_name : String
   selection : TraceSelection
+  source_sha256 : String
+  body_policy : BodyPolicy
+  redact_emails : Bool
+  redact_ip_addresses : Bool
+  redact_server_ip : Bool
+  custom_rule_count : Int
 }
 pub fn RedactionResult::audit_html(Self, max_findings? : Int) -> String
 pub fn RedactionResult::audit_json(Self) -> String
@@ -94,12 +100,14 @@ pub fn RedactionResult::high_finding_count(Self) -> Int
 pub fn RedactionResult::is_clean(Self) -> Bool
 pub fn RedactionResult::low_finding_count(Self) -> Int
 pub fn RedactionResult::medium_finding_count(Self) -> Int
+pub fn RedactionResult::receipt_json(Self, output_name? : String, verified? : Bool) -> String
 pub fn RedactionResult::redaction_count(Self) -> Int
 pub fn RedactionResult::report(Self) -> String
 pub fn RedactionResult::sanitized_har(Self) -> String
 pub fn RedactionResult::sanitized_json(Self) -> Json
 pub fn RedactionResult::selection(Self) -> TraceSelection
 pub fn RedactionResult::source_name(Self) -> String
+pub fn RedactionResult::source_sha256(Self) -> String
 pub fn RedactionResult::verification_report(Self) -> String
 
 pub struct RuleConfig {

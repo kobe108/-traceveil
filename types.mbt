@@ -150,6 +150,12 @@ pub struct RedactionResult {
   redaction_count : Int
   source_name : String
   selection : TraceSelection
+  source_sha256 : String
+  body_policy : BodyPolicy
+  redact_emails : Bool
+  redact_ip_addresses : Bool
+  redact_server_ip : Bool
+  custom_rule_count : Int
 }
 
 ///|
@@ -198,6 +204,11 @@ pub fn RedactionResult::selection(self : RedactionResult) -> TraceSelection {
 }
 
 ///|
+pub fn RedactionResult::source_sha256(self : RedactionResult) -> String {
+  self.source_sha256
+}
+
+///|
 pub fn RedactionResult::high_finding_count(self : RedactionResult) -> Int {
   self.findings.iter().filter(fn(finding) { finding.severity == High }).count()
 }
@@ -233,7 +244,7 @@ pub fn RedactionResult::audit_json(self : RedactionResult) -> String {
   }
   let tool = Map([])
   tool.set("name", Json::string("TraceVeil"))
-  tool.set("version", Json::string("0.8.0"))
+  tool.set("version", Json::string("0.9.0"))
   let summary = Map([])
   summary.set("entries", Json::number(self.entry_count.to_double()))
   summary.set("findings", Json::number(self.redaction_count.to_double()))
@@ -287,6 +298,53 @@ pub fn RedactionResult::verification_report(self : RedactionResult) -> String {
     )
   }
   out.to_string()
+}
+
+///|
+fn sha256_hex(value : String) -> String {
+  @crypto.bytes_to_hex_string(@crypto.sha256(@utf8.encode(value)))
+}
+
+///|
+/// Render a deterministic redaction receipt with input/output digests.
+pub fn RedactionResult::receipt_json(
+  self : RedactionResult,
+  output_name? : String = "sanitized.har",
+  verified? : Bool = true,
+) -> String {
+  let tool = Map([])
+  tool.set("name", Json::string("TraceVeil"))
+  tool.set("version", Json::string("0.9.0"))
+  let source = Map([])
+  source.set("name", Json::string(self.source_name))
+  source.set("sha256", Json::string(self.source_sha256))
+  source.set("entries", Json::number(self.entry_count.to_double()))
+  let output = Map([])
+  output.set("name", Json::string(output_name))
+  output.set("sha256", Json::string(sha256_hex(self.sanitized_har)))
+  output.set("entries", Json::number(self.entry_count.to_double()))
+  let policy = Map([])
+  policy.set("body_policy", Json::string(self.body_policy.to_string()))
+  policy.set("redact_emails", Json::boolean(self.redact_emails))
+  policy.set("redact_ip_addresses", Json::boolean(self.redact_ip_addresses))
+  policy.set("redact_server_ip", Json::boolean(self.redact_server_ip))
+  policy.set("custom_rules", Json::number(self.custom_rule_count.to_double()))
+  let summary = Map([])
+  summary.set("findings", Json::number(self.redaction_count.to_double()))
+  summary.set("redactions", Json::number(self.redaction_count.to_double()))
+  summary.set("high", Json::number(self.high_finding_count().to_double()))
+  summary.set("medium", Json::number(self.medium_finding_count().to_double()))
+  summary.set("low", Json::number(self.low_finding_count().to_double()))
+  let root = Map([])
+  root.set("schema_version", Json::number(1.0))
+  root.set("tool", Json::object(tool))
+  root.set("source", Json::object(source))
+  root.set("output", Json::object(output))
+  root.set("selection", Json::string(self.selection.description()))
+  root.set("policy", Json::object(policy))
+  root.set("summary", Json::object(summary))
+  root.set("verified", Json::boolean(verified))
+  Json::object(root).stringify(indent=2)
 }
 
 ///|

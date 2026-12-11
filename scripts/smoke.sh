@@ -6,7 +6,8 @@ mkdir -p "$tmp_dir"
 
 moon run cmd/main -- redact examples/sample.har \
   --out "$tmp_dir/sample.safe.har" \
-  --report "$tmp_dir/sample.report.md"
+  --report "$tmp_dir/sample.report.md" \
+  --receipt "$tmp_dir/sample.receipt.json"
 
 moon run cmd/main -- redact examples/custom-rules.har \
   --config examples/traceveil.rules.json \
@@ -60,8 +61,25 @@ for forbidden in \
   response-cookie-demo \
   198.51.100.23
 do
-  if grep -F "$forbidden" "$tmp_dir/sample.safe.har" "$tmp_dir/sample.report.md"; then
+  if grep -F "$forbidden" \
+    "$tmp_dir/sample.safe.har" \
+    "$tmp_dir/sample.report.md" \
+    "$tmp_dir/sample.receipt.json"
+  then
     echo "Sensitive sample value remained after redaction: $forbidden" >&2
+    exit 1
+  fi
+done
+
+source_hash=$(sha256sum examples/sample.har | cut -d' ' -f1)
+output_hash=$(sha256sum "$tmp_dir/sample.safe.har" | cut -d' ' -f1)
+for expected in \
+  '"verified": true' \
+  "\"sha256\": \"$source_hash\"" \
+  "\"sha256\": \"$output_hash\""
+do
+  if ! grep -F "$expected" "$tmp_dir/sample.receipt.json" >/dev/null; then
+    echo "Redaction receipt is invalid: $expected" >&2
     exit 1
   fi
 done

@@ -8,7 +8,7 @@ fn help_text() -> String {
   "                           [--page <id> | --entry <index>] [--strict]\n" +
   "  traceveil redact <input.har> --out <safe.har> [--report <path.md>]\n" +
   "                          [--config <rules.json>] [--body redact|drop|keep]\n" +
-  "                          [--page <id> | --entry <index>]\n" +
+  "                          [--page <id> | --entry <index>] [--receipt <path.json>]\n" +
   "  traceveil verify <safe.har> [--config <rules.json>]\n" +
   "                          [--format text|json] [--report <path>]\n" +
   "                          [--page <id> | --entry <index>]\n" +
@@ -32,6 +32,7 @@ struct Cli {
   comparison_input : String?
   mut output : String?
   mut report_path : String?
+  mut receipt_path : String?
   mut config_path : String?
   mut body_policy : @traceveil.BodyPolicy
   mut body_explicit : Bool
@@ -147,6 +148,7 @@ fn parse_cli(args : Array[String]) -> Cli raise {
     comparison_input,
     output: None,
     report_path: None,
+    receipt_path: None,
     config_path: None,
     body_policy: @traceveil.Redact,
     body_explicit: false,
@@ -174,6 +176,13 @@ fn parse_cli(args : Array[String]) -> Cli raise {
           fail("Missing path after --report")
         }
         cli.report_path = Some(args[index + 1])
+        index += 2
+      }
+      "--receipt" => {
+        if index + 1 >= args.length() {
+          fail("Missing path after --receipt")
+        }
+        cli.receipt_path = Some(args[index + 1])
         index += 2
       }
       "--config" => {
@@ -303,6 +312,13 @@ fn parse_cli(args : Array[String]) -> Cli raise {
         fail("--page and --entry are not used by the compare command")
       (None, None) => ()
     }
+  }
+  match cli.receipt_path {
+    Some(_) =>
+      if command != "redact" {
+        fail("--receipt is only available for the redact command")
+      }
+    None => ()
   }
   cli
 }
@@ -502,6 +518,18 @@ fn process(cli : Cli) -> Unit {
         Some(path) => path
         None => abort("redact requires --out <safe.har>")
       }
+      let verification = @traceveil.verify_har(
+        result.sanitized_har(),
+        source_name=output,
+        options~,
+        selection~,
+      ) catch {
+        Failure(message) => abort(message)
+        _ => abort("Unable to verify sanitized HAR")
+      }
+      if !verification.is_clean() {
+        abort("Redaction produced a HAR that still contains sensitive values")
+      }
       write_text(output, result.sanitized_har(), "sanitized HAR")
       let report_path = match cli.report_path {
         Some(path) => path
@@ -514,6 +542,17 @@ fn process(cli : Cli) -> Unit {
       println("Selection: \{selection.description()}")
       println("HAR: \{output}")
       println("Report: \{report_path}")
+      match cli.receipt_path {
+        Some(path) => {
+          write_text(
+            path,
+            result.receipt_json(output_name=output, verified=true),
+            "redaction receipt",
+          )
+          println("Receipt: \{path}")
+        }
+        None => ()
+      }
     }
     command => abort("Unknown command: \{command}\n\n\{help_text()}")
   }
@@ -527,7 +566,7 @@ fn main {
     return
   }
   if all_args.length() == 2 && all_args[1] == "--version" {
-    println("TraceVeil 0.8.0")
+    println("TraceVeil 0.9.0")
     return
   }
   let args = if all_args.length() > 0 { all_args[1:].to_owned() } else { [] }

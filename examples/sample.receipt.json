@@ -1,0 +1,33 @@
+{
+  "schema_version": 1,
+  "tool": {
+    "name": "TraceVeil",
+    "version": "0.9.0"
+  },
+  "source": {
+    "name": "examples/sample.har",
+    "sha256": "0632ef965a9e993d1f6ed1a263554b3dc72b3c5dd457acea29e28e31563a35ee",
+    "entries": 1
+  },
+  "output": {
+    "name": "examples/sample.safe.har",
+    "sha256": "4265dc93d31a1dae94e10509282aa015b8bad7adaebeafc914668eff453dcd30",
+    "entries": 1
+  },
+  "selection": "all",
+  "policy": {
+    "body_policy": "redact",
+    "redact_emails": true,
+    "redact_ip_addresses": true,
+    "redact_server_ip": true,
+    "custom_rules": 0
+  },
+  "summary": {
+    "findings": 12,
+    "redactions": 12,
+    "high": 8,
+    "medium": 3,
+    "low": 1
+  },
+  "verified": true
+}

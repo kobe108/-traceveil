@@ -5,7 +5,8 @@ New-Item -ItemType Directory -Force -Path $tmpDir | Out-Null
 
 moon run cmd/main -- redact examples/sample.har `
   --out (Join-Path $tmpDir "sample.safe.har") `
-  --report (Join-Path $tmpDir "sample.report.md")
+  --report (Join-Path $tmpDir "sample.report.md") `
+  --receipt (Join-Path $tmpDir "sample.receipt.json")
 
 moon run cmd/main -- redact examples/custom-rules.har `
   --config examples/traceveil.rules.json `
@@ -80,7 +81,8 @@ $forbidden = @(
 
 $files = @(
   (Join-Path $tmpDir "sample.safe.har"),
-  (Join-Path $tmpDir "sample.report.md")
+  (Join-Path $tmpDir "sample.report.md"),
+  (Join-Path $tmpDir "sample.receipt.json")
 )
 
 foreach ($value in $forbidden) {
@@ -159,6 +161,15 @@ if (-not (Get-Content -Raw $pageReport).Contains("Selection: ``page: page_checko
 $verification = Get-Content -Raw $verificationJson | ConvertFrom-Json
 if ($verification.clean -ne $true -or $verification.summary.findings -ne 0) {
   throw "Verification report is not clean"
+}
+
+$receipt = Get-Content -Raw (Join-Path $tmpDir "sample.receipt.json") | ConvertFrom-Json
+$sourceHash = (Get-FileHash -LiteralPath "examples/sample.har" -Algorithm SHA256).Hash.ToLowerInvariant()
+$outputHash = (Get-FileHash -LiteralPath (Join-Path $tmpDir "sample.safe.har") -Algorithm SHA256).Hash.ToLowerInvariant()
+if ($receipt.verified -ne $true -or
+    $receipt.source.sha256 -ne $sourceHash -or
+    $receipt.output.sha256 -ne $outputHash) {
+  throw "Redaction receipt digests are invalid"
 }
 
 $comparison = Get-Content -Raw $comparisonJson | ConvertFrom-Json

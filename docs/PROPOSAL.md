@@ -78,6 +78,12 @@ TraceVeil does not attempt to replace those packages. Its contribution is the en
 - Treat existing TraceVeil markers as idempotent.
 - Return pass/fail text or JSON and fail CI when residuals remain.
 
+### Verifiable redaction receipt
+
+- Verify sanitized output before writing.
+- Record input/output SHA-256 digests, policy, selection, and finding counts.
+- Resolve the receipt and sanitized file without timestamps or random state.
+
 ### HAR regression comparison
 
 - Compare sanitized traces by method, host, and path.

@@ -511,6 +511,10 @@ pub fn sanitize_har(
   let sanitized_root = root.copy()
   sanitized_root.set("log", sanitized_log)
   let sanitized_json = Json::object(sanitized_root)
+  let custom_rule_count = options.rules.sensitive_headers.length() +
+    options.rules.sensitive_query_keys.length() +
+    options.rules.sensitive_body_keys.length() +
+    options.rules.allowed_keys.length()
   {
     sanitized_json,
     sanitized_har: sanitized_json.stringify(indent=2),
@@ -525,6 +529,12 @@ pub fn sanitize_har(
     redaction_count: state.findings.length(),
     source_name,
     selection,
+    source_sha256: sha256_hex(source),
+    body_policy: options.body_policy,
+    redact_emails: options.redact_emails,
+    redact_ip_addresses: options.redact_ip_addresses,
+    redact_server_ip: options.redact_server_ip,
+    custom_rule_count,
   }
 }
 
