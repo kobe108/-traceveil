@@ -1,25 +1,28 @@
 ///|
 /// How TraceVeil treats request and response body text.
+#derive(Eq)
 pub(all) enum BodyPolicy {
   Redact
   Drop
   Keep
-} derive(Eq)
+}
 
 ///|
 pub extend BodyPolicy with Eq::{not_equal, equal}
 
 ///|
+#derive(Eq)
 pub(all) enum Severity {
   High
   Medium
   Low
-} derive(Eq)
+}
 
 ///|
 pub extend Severity with Eq::{not_equal, equal}
 
 ///|
+#derive(Eq)
 pub(all) enum FindingKind {
   Authorization
   Cookie
@@ -31,14 +34,14 @@ pub(all) enum FindingKind {
   UrlCredential
   ServerIdentifier
   CustomRule
-} derive(Eq)
+}
 
 ///|
 pub extend FindingKind with Eq::{not_equal, equal}
 
 ///|
 pub struct Finding {
-  index : Int
+  index : Int32
   path : String
   kind : FindingKind
   severity : Severity
@@ -46,7 +49,7 @@ pub struct Finding {
 }
 
 ///|
-pub fn Finding::index(self : Finding) -> Int {
+pub fn Finding::index(self : Finding) -> Int32 {
   self.index
 }
 
@@ -81,11 +84,11 @@ pub struct RedactionOptions {
 
 ///|
 pub fn RedactionOptions::new(
-  body_policy? : BodyPolicy = Redact,
-  redact_emails? : Bool = true,
-  redact_ip_addresses? : Bool = true,
-  redact_server_ip? : Bool = true,
-  rules? : RuleConfig = RuleConfig::empty(),
+  body_policy~ : BodyPolicy = Redact,
+  redact_emails~ : Bool = true,
+  redact_ip_addresses~ : Bool = true,
+  redact_server_ip~ : Bool = true,
+  rules~ : RuleConfig = RuleConfig::empty(),
 ) -> RedactionOptions {
   { body_policy, redact_emails, redact_ip_addresses, redact_server_ip, rules, }
 }
@@ -118,7 +121,7 @@ pub fn default_options() -> RedactionOptions {
 pub(all) enum TraceSelection {
   All
   Page(String)
-  Entry(Int)
+  Entry(Int32)
 }
 
 ///|
@@ -127,7 +130,7 @@ pub fn TraceSelection::page(id : String) -> TraceSelection {
 }
 
 ///|
-pub fn TraceSelection::entry(index : Int) -> TraceSelection {
+pub fn TraceSelection::entry(index : Int32) -> TraceSelection {
   Entry(index)
 }
 
@@ -146,8 +149,8 @@ pub struct RedactionResult {
   sanitized_har : String
   report : String
   findings : Array[Finding]
-  entry_count : Int
-  redaction_count : Int
+  entry_count : Int32
+  redaction_count : Int32
   source_name : String
   selection : TraceSelection
   source_sha256 : String
@@ -155,7 +158,7 @@ pub struct RedactionResult {
   redact_emails : Bool
   redact_ip_addresses : Bool
   redact_server_ip : Bool
-  custom_rule_count : Int
+  custom_rule_count : Int32
 }
 
 ///|
@@ -174,7 +177,7 @@ pub fn RedactionResult::report(self : RedactionResult) -> String {
 }
 
 ///|
-pub fn RedactionResult::entry_count(self : RedactionResult) -> Int {
+pub fn RedactionResult::entry_count(self : RedactionResult) -> Int32 {
   self.entry_count
 }
 
@@ -189,7 +192,7 @@ pub fn RedactionResult::sanitized_json(self : RedactionResult) -> Json {
 }
 
 ///|
-pub fn RedactionResult::redaction_count(self : RedactionResult) -> Int {
+pub fn RedactionResult::redaction_count(self : RedactionResult) -> Int32 {
   self.redaction_count
 }
 
@@ -209,12 +212,12 @@ pub fn RedactionResult::source_sha256(self : RedactionResult) -> String {
 }
 
 ///|
-pub fn RedactionResult::high_finding_count(self : RedactionResult) -> Int {
+pub fn RedactionResult::high_finding_count(self : RedactionResult) -> Int32 {
   self.findings.iter().filter(fn(finding) { finding.severity == High }).count()
 }
 
 ///|
-pub fn RedactionResult::medium_finding_count(self : RedactionResult) -> Int {
+pub fn RedactionResult::medium_finding_count(self : RedactionResult) -> Int32 {
   self.findings
   .iter()
   .filter(fn(finding) { finding.severity == Medium })
@@ -222,7 +225,7 @@ pub fn RedactionResult::medium_finding_count(self : RedactionResult) -> Int {
 }
 
 ///|
-pub fn RedactionResult::low_finding_count(self : RedactionResult) -> Int {
+pub fn RedactionResult::low_finding_count(self : RedactionResult) -> Int32 {
   self.findings.iter().filter(fn(finding) { finding.severity == Low }).count()
 }
 
@@ -269,7 +272,7 @@ fn sarif_rule_id(kind : FindingKind) -> String {
 }
 
 ///|
-fn sarif_rule_index(kind : FindingKind) -> Int {
+fn sarif_rule_index(kind : FindingKind) -> Int32 {
   match kind {
     Authorization => 0
     Cookie => 1
@@ -336,7 +339,7 @@ fn sarif_level(severity : Severity) -> String {
 }
 
 ///|
-fn sarif_hex_digit(value : Int) -> Char {
+fn sarif_hex_digit(value : Int32) -> Char {
   if value < 10 {
     (value + '0'.to_int()).unsafe_to_char()
   } else {
@@ -552,8 +555,8 @@ fn sha256_hex(value : String) -> String {
 /// Render a deterministic redaction receipt with input/output digests.
 pub fn RedactionResult::receipt_json(
   self : RedactionResult,
-  output_name? : String = "sanitized.har",
-  verified? : Bool = true,
+  output_name~ : String = "sanitized.har",
+  verified~ : Bool = true,
 ) -> String {
   let tool = Map([])
   tool.set("name", Json::string("TraceVeil"))
@@ -634,7 +637,7 @@ pub impl Show for BodyPolicy with fn to_string(self : BodyPolicy) -> String {
 pub extend BodyPolicy with Show::{to_string, output}
 
 ///|
-pub fn severity_rank(severity : Severity) -> Int {
+pub fn severity_rank(severity : Severity) -> Int32 {
   match severity {
     High => 3
     Medium => 2

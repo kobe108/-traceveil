@@ -37,12 +37,12 @@ struct Cli {
   mut body_policy : @traceveil.BodyPolicy
   mut body_explicit : Bool
   mut audit_format : AuditFormat
-  mut max_findings : Int
+  mut max_findings : Int32
   mut max_findings_set : Bool
-  mut max_changes : Int
+  mut max_changes : Int32
   mut max_changes_set : Bool
   mut page_id : String?
-  mut entry_index : Int?
+  mut entry_index : Int32?
   mut strict : Bool
 }
 
@@ -76,7 +76,7 @@ fn parse_audit_format(value : String) -> AuditFormat raise {
 }
 
 ///|
-fn parse_max_findings(value : String) -> Int raise {
+fn parse_max_findings(value : String) -> Int32 raise {
   if value.is_empty() {
     fail("--max-findings requires a non-negative integer")
   }
@@ -94,7 +94,7 @@ fn parse_max_findings(value : String) -> Int raise {
 }
 
 ///|
-fn parse_entry_index(value : String) -> Int raise {
+fn parse_entry_index(value : String) -> Int32 raise {
   if value.is_empty() {
     fail("--entry requires a non-negative integer")
   }
@@ -112,7 +112,7 @@ fn parse_entry_index(value : String) -> Int raise {
 }
 
 ///|
-fn parse_max_changes(value : String) -> Int raise {
+fn parse_max_changes(value : String) -> Int32 raise {
   if value.is_empty() {
     fail("--max-changes requires a non-negative integer")
   }

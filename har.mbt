@@ -1,7 +1,7 @@
 ///|
 priv struct ScanState {
   findings : Array[Finding]
-  entry_count : Int
+  entry_count : Int32
 }
 
 ///|
@@ -105,7 +105,7 @@ fn append_path(path : String, segment : String) -> String {
 }
 
 ///|
-fn append_index(path : String, index : Int) -> String {
+fn append_index(path : String, index : Int32) -> String {
   path + "[" + index.to_string() + "]"
 }
 
@@ -170,7 +170,7 @@ fn redact_name_value_array(
   path : String,
   state : ScanState,
   options : RedactionOptions,
-  cookie_array? : Bool = false,
+  cookie_array~ : Bool = false,
 ) -> Json {
   let result = Array()
   for index, item in items {
@@ -418,7 +418,7 @@ fn sanitize_markdown(value : String) -> String {
 ///|
 fn render_report(
   findings : Array[Finding],
-  entry_count : Int,
+  entry_count : Int32,
   source_name : String,
   selection : TraceSelection,
 ) -> String {
@@ -476,9 +476,9 @@ fn render_report(
 /// retained so the network trace stays diagnostically useful.
 pub fn sanitize_har(
   source : String,
-  source_name? : String = "trace.har",
-  options? : RedactionOptions = default_options(),
-  selection? : TraceSelection = All,
+  source_name~ : String = "trace.har",
+  options~ : RedactionOptions = default_options(),
+  selection~ : TraceSelection = All,
 ) -> RedactionResult raise {
   let parsed = @json.parse(source)
   let root = match parsed {
@@ -547,9 +547,9 @@ pub fn sanitize_har(
 /// safe to use on a sanitized output.
 pub fn verify_har(
   source : String,
-  source_name? : String = "trace.har",
-  options? : RedactionOptions = default_options(),
-  selection? : TraceSelection = All,
+  source_name~ : String = "trace.har",
+  options~ : RedactionOptions = default_options(),
+  selection~ : TraceSelection = All,
 ) -> RedactionResult raise {
   sanitize_har(source, source_name~, options~, selection~)
 }

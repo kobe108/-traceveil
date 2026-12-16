@@ -1,10 +1,11 @@
 ///|
+#derive(Eq)
 pub(all) enum TraceChangeKind {
   Added
   Removed
   StatusChanged
   DurationChanged
-} derive(Eq)
+}
 
 ///|
 pub extend TraceChangeKind with Eq::{not_equal, equal}
@@ -15,8 +16,8 @@ pub struct TraceChange {
   http_method : String
   host : String
   path : String
-  baseline_status : Int?
-  candidate_status : Int?
+  baseline_status : Int32?
+  candidate_status : Int32?
   baseline_time : Double?
   candidate_time : Double?
 }
@@ -42,12 +43,12 @@ pub fn TraceChange::path(self : TraceChange) -> String {
 }
 
 ///|
-pub fn TraceChange::baseline_status(self : TraceChange) -> Int? {
+pub fn TraceChange::baseline_status(self : TraceChange) -> Int32? {
   self.baseline_status
 }
 
 ///|
-pub fn TraceChange::candidate_status(self : TraceChange) -> Int? {
+pub fn TraceChange::candidate_status(self : TraceChange) -> Int32? {
   self.candidate_status
 }
 
@@ -78,8 +79,8 @@ pub extend TraceChangeKind with Show::{to_string, output}
 pub struct TraceComparison {
   baseline_name : String
   candidate_name : String
-  baseline_entries : Int
-  candidate_entries : Int
+  baseline_entries : Int32
+  candidate_entries : Int32
   changes : Array[TraceChange]
 }
 
@@ -94,12 +95,12 @@ pub fn TraceComparison::candidate_name(self : TraceComparison) -> String {
 }
 
 ///|
-pub fn TraceComparison::baseline_entries(self : TraceComparison) -> Int {
+pub fn TraceComparison::baseline_entries(self : TraceComparison) -> Int32 {
   self.baseline_entries
 }
 
 ///|
-pub fn TraceComparison::candidate_entries(self : TraceComparison) -> Int {
+pub fn TraceComparison::candidate_entries(self : TraceComparison) -> Int32 {
   self.candidate_entries
 }
 
@@ -109,7 +110,7 @@ pub fn TraceComparison::changes(self : TraceComparison) -> Array[TraceChange] {
 }
 
 ///|
-pub fn TraceComparison::change_count(self : TraceComparison) -> Int {
+pub fn TraceComparison::change_count(self : TraceComparison) -> Int32 {
   self.changes.length()
 }
 
@@ -119,27 +120,27 @@ pub fn TraceComparison::is_identical(self : TraceComparison) -> Bool {
 }
 
 ///|
-fn compare_count(comparison : TraceComparison, kind : TraceChangeKind) -> Int {
+fn compare_count(comparison : TraceComparison, kind : TraceChangeKind) -> Int32 {
   comparison.changes.iter().filter(fn(change) { change.kind == kind }).count()
 }
 
 ///|
-pub fn TraceComparison::added_count(self : TraceComparison) -> Int {
+pub fn TraceComparison::added_count(self : TraceComparison) -> Int32 {
   compare_count(self, Added)
 }
 
 ///|
-pub fn TraceComparison::removed_count(self : TraceComparison) -> Int {
+pub fn TraceComparison::removed_count(self : TraceComparison) -> Int32 {
   compare_count(self, Removed)
 }
 
 ///|
-pub fn TraceComparison::status_change_count(self : TraceComparison) -> Int {
+pub fn TraceComparison::status_change_count(self : TraceComparison) -> Int32 {
   compare_count(self, StatusChanged)
 }
 
 ///|
-pub fn TraceComparison::duration_change_count(self : TraceComparison) -> Int {
+pub fn TraceComparison::duration_change_count(self : TraceComparison) -> Int32 {
   compare_count(self, DurationChanged)
 }
 
@@ -148,7 +149,7 @@ priv struct TraceEntrySnapshot {
   http_method : String
   host : String
   path : String
-  status : Int
+  status : Int32
   time : Double
 }
 
@@ -166,7 +167,7 @@ fn ascii_upper(value : String) -> String {
 }
 
 ///|
-fn url_suffix_start(value : String) -> Int {
+fn url_suffix_start(value : String) -> Int32 {
   let query = value.find("?")
   let fragment = value.find("#")
   match query {
@@ -210,7 +211,7 @@ fn split_request_url(value : String) -> (String, String) {
 ///|
 fn entry_snapshot(
   entry : Json,
-  index : Int,
+  index : Int32,
   source_name : String,
 ) -> TraceEntrySnapshot raise {
   let object = match entry {
@@ -280,7 +281,7 @@ fn find_candidate(
   candidates : Array[TraceEntrySnapshot],
   used : Array[Bool],
   key : String,
-) -> Int? {
+) -> Int32? {
   for index, candidate in candidates {
     if !used[index] && snapshot_key(candidate) == key {
       return Some(index)
@@ -352,8 +353,8 @@ fn optional_change(
 pub fn compare_har(
   baseline_source : String,
   candidate_source : String,
-  baseline_name? : String = "baseline.har",
-  candidate_name? : String = "candidate.har",
+  baseline_name~ : String = "baseline.har",
+  candidate_name~ : String = "candidate.har",
 ) -> TraceComparison raise {
   let baseline = snapshots_from_har(baseline_source, baseline_name)
   let candidate = snapshots_from_har(candidate_source, candidate_name)
@@ -396,7 +397,7 @@ pub fn compare_har(
 }
 
 ///|
-fn json_optional_int(value : Int?) -> Json {
+fn json_optional_int(value : Int32?) -> Json {
   match value {
     Some(value) => Json::number(value.to_double())
     None => Json::null()
@@ -466,7 +467,7 @@ pub fn TraceComparison::json(self : TraceComparison) -> String {
 }
 
 ///|
-fn format_optional_int(value : Int?) -> String {
+fn format_optional_int(value : Int32?) -> String {
   match value {
     Some(value) => value.to_string()
     None => "—"
@@ -531,7 +532,7 @@ let comparison_hard_change_limit = 250
 /// Render a self-contained HTML comparison report.
 pub fn TraceComparison::html(
   self : TraceComparison,
-  max_changes? : Int = comparison_default_changes,
+  max_changes~ : Int32 = comparison_default_changes,
 ) -> String {
   let limit = if max_changes < 0 {
     0

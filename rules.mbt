@@ -39,22 +39,22 @@ pub fn RuleConfig::redact_ip_addresses(self : RuleConfig) -> Bool? {
 }
 
 ///|
-pub fn RuleConfig::sensitive_header_count(self : RuleConfig) -> Int {
+pub fn RuleConfig::sensitive_header_count(self : RuleConfig) -> Int32 {
   self.sensitive_headers.length()
 }
 
 ///|
-pub fn RuleConfig::sensitive_query_key_count(self : RuleConfig) -> Int {
+pub fn RuleConfig::sensitive_query_key_count(self : RuleConfig) -> Int32 {
   self.sensitive_query_keys.length()
 }
 
 ///|
-pub fn RuleConfig::sensitive_body_key_count(self : RuleConfig) -> Int {
+pub fn RuleConfig::sensitive_body_key_count(self : RuleConfig) -> Int32 {
   self.sensitive_body_keys.length()
 }
 
 ///|
-pub fn RuleConfig::allowed_key_count(self : RuleConfig) -> Int {
+pub fn RuleConfig::allowed_key_count(self : RuleConfig) -> Int32 {
   self.allowed_keys.length()
 }
 

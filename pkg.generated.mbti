@@ -1,6 +1,10 @@
 // Generated using `moon info`, DON'T EDIT IT
 package "kobe108/traceveil"
 
+import {
+  "moonbitlang/core/json",
+}
+
 // Values
 pub fn compare_har(String, String, baseline_name? : String, candidate_name? : String) -> TraceComparison raise
 
@@ -16,18 +20,19 @@ pub fn sanitize_text(String, options? : RedactionOptions) -> String
 
 pub fn sanitize_url(String, options? : RedactionOptions) -> String
 
-pub fn severity_rank(Severity) -> Int
+pub fn severity_rank(Severity) -> Int32
 
 pub fn verify_har(String, source_name? : String, options? : RedactionOptions, selection? : TraceSelection) -> RedactionResult raise
 
 // Errors
 
 // Types and methods
+#derive(Eq)
 pub(all) enum BodyPolicy {
   Redact
   Drop
   Keep
-} derive(Eq)
+}
 pub fn BodyPolicy::equal(Self, Self) -> Bool
 pub fn BodyPolicy::not_equal(Self, Self) -> Bool
 pub fn BodyPolicy::output(Self, &Logger) -> Unit
@@ -35,18 +40,19 @@ pub fn BodyPolicy::to_string(Self) -> String
 pub impl Show for BodyPolicy
 
 pub struct Finding {
-  index : Int
+  index : Int32
   path : String
   kind : FindingKind
   severity : Severity
   replacement : String
 }
-pub fn Finding::index(Self) -> Int
+pub fn Finding::index(Self) -> Int32
 pub fn Finding::kind(Self) -> FindingKind
 pub fn Finding::path(Self) -> String
 pub fn Finding::replacement(Self) -> String
 pub fn Finding::severity(Self) -> Severity
 
+#derive(Eq)
 pub(all) enum FindingKind {
   Authorization
   Cookie
@@ -58,7 +64,7 @@ pub(all) enum FindingKind {
   UrlCredential
   ServerIdentifier
   CustomRule
-} derive(Eq)
+}
 pub fn FindingKind::equal(Self, Self) -> Bool
 pub fn FindingKind::not_equal(Self, Self) -> Bool
 pub fn FindingKind::output(Self, &Logger) -> Unit
@@ -77,12 +83,12 @@ pub fn RedactionOptions::new(body_policy? : BodyPolicy, redact_emails? : Bool, r
 pub fn RedactionOptions::with_body_policy(Self, BodyPolicy) -> Self
 
 pub struct RedactionResult {
-  sanitized_json : Json
+  sanitized_json : @json.Json
   sanitized_har : String
   report : String
   findings : Array[Finding]
-  entry_count : Int
-  redaction_count : Int
+  entry_count : Int32
+  redaction_count : Int32
   source_name : String
   selection : TraceSelection
   source_sha256 : String
@@ -90,21 +96,21 @@ pub struct RedactionResult {
   redact_emails : Bool
   redact_ip_addresses : Bool
   redact_server_ip : Bool
-  custom_rule_count : Int
+  custom_rule_count : Int32
 }
-pub fn RedactionResult::audit_html(Self, max_findings? : Int) -> String
+pub fn RedactionResult::audit_html(Self, max_findings? : Int32) -> String
 pub fn RedactionResult::audit_json(Self) -> String
-pub fn RedactionResult::entry_count(Self) -> Int
+pub fn RedactionResult::entry_count(Self) -> Int32
 pub fn RedactionResult::findings(Self) -> Array[Finding]
-pub fn RedactionResult::high_finding_count(Self) -> Int
+pub fn RedactionResult::high_finding_count(Self) -> Int32
 pub fn RedactionResult::is_clean(Self) -> Bool
-pub fn RedactionResult::low_finding_count(Self) -> Int
-pub fn RedactionResult::medium_finding_count(Self) -> Int
+pub fn RedactionResult::low_finding_count(Self) -> Int32
+pub fn RedactionResult::medium_finding_count(Self) -> Int32
 pub fn RedactionResult::receipt_json(Self, output_name? : String, verified? : Bool) -> String
-pub fn RedactionResult::redaction_count(Self) -> Int
+pub fn RedactionResult::redaction_count(Self) -> Int32
 pub fn RedactionResult::report(Self) -> String
 pub fn RedactionResult::sanitized_har(Self) -> String
-pub fn RedactionResult::sanitized_json(Self) -> Json
+pub fn RedactionResult::sanitized_json(Self) -> @json.Json
 pub fn RedactionResult::sarif_json(Self) -> String
 pub fn RedactionResult::selection(Self) -> TraceSelection
 pub fn RedactionResult::source_name(Self) -> String
@@ -120,20 +126,21 @@ pub struct RuleConfig {
   redact_emails_value : Bool?
   redact_ip_addresses_value : Bool?
 }
-pub fn RuleConfig::allowed_key_count(Self) -> Int
+pub fn RuleConfig::allowed_key_count(Self) -> Int32
 pub fn RuleConfig::body_policy(Self) -> BodyPolicy?
 pub fn RuleConfig::empty() -> Self
 pub fn RuleConfig::redact_emails(Self) -> Bool?
 pub fn RuleConfig::redact_ip_addresses(Self) -> Bool?
-pub fn RuleConfig::sensitive_body_key_count(Self) -> Int
-pub fn RuleConfig::sensitive_header_count(Self) -> Int
-pub fn RuleConfig::sensitive_query_key_count(Self) -> Int
+pub fn RuleConfig::sensitive_body_key_count(Self) -> Int32
+pub fn RuleConfig::sensitive_header_count(Self) -> Int32
+pub fn RuleConfig::sensitive_query_key_count(Self) -> Int32
 
+#derive(Eq)
 pub(all) enum Severity {
   High
   Medium
   Low
-} derive(Eq)
+}
 pub fn Severity::equal(Self, Self) -> Bool
 pub fn Severity::not_equal(Self, Self) -> Bool
 pub fn Severity::output(Self, &Logger) -> Unit
@@ -145,26 +152,27 @@ pub struct TraceChange {
   http_method : String
   host : String
   path : String
-  baseline_status : Int?
-  candidate_status : Int?
+  baseline_status : Int32?
+  candidate_status : Int32?
   baseline_time : Double?
   candidate_time : Double?
 }
-pub fn TraceChange::baseline_status(Self) -> Int?
+pub fn TraceChange::baseline_status(Self) -> Int32?
 pub fn TraceChange::baseline_time(Self) -> Double?
-pub fn TraceChange::candidate_status(Self) -> Int?
+pub fn TraceChange::candidate_status(Self) -> Int32?
 pub fn TraceChange::candidate_time(Self) -> Double?
 pub fn TraceChange::host(Self) -> String
 pub fn TraceChange::http_method(Self) -> String
 pub fn TraceChange::kind(Self) -> TraceChangeKind
 pub fn TraceChange::path(Self) -> String
 
+#derive(Eq)
 pub(all) enum TraceChangeKind {
   Added
   Removed
   StatusChanged
   DurationChanged
-} derive(Eq)
+}
 pub fn TraceChangeKind::equal(Self, Self) -> Bool
 pub fn TraceChangeKind::not_equal(Self, Self) -> Bool
 pub fn TraceChangeKind::output(Self, &Logger) -> Unit
@@ -174,32 +182,32 @@ pub impl Show for TraceChangeKind
 pub struct TraceComparison {
   baseline_name : String
   candidate_name : String
-  baseline_entries : Int
-  candidate_entries : Int
+  baseline_entries : Int32
+  candidate_entries : Int32
   changes : Array[TraceChange]
 }
-pub fn TraceComparison::added_count(Self) -> Int
-pub fn TraceComparison::baseline_entries(Self) -> Int
+pub fn TraceComparison::added_count(Self) -> Int32
+pub fn TraceComparison::baseline_entries(Self) -> Int32
 pub fn TraceComparison::baseline_name(Self) -> String
-pub fn TraceComparison::candidate_entries(Self) -> Int
+pub fn TraceComparison::candidate_entries(Self) -> Int32
 pub fn TraceComparison::candidate_name(Self) -> String
-pub fn TraceComparison::change_count(Self) -> Int
+pub fn TraceComparison::change_count(Self) -> Int32
 pub fn TraceComparison::changes(Self) -> Array[TraceChange]
-pub fn TraceComparison::duration_change_count(Self) -> Int
-pub fn TraceComparison::html(Self, max_changes? : Int) -> String
+pub fn TraceComparison::duration_change_count(Self) -> Int32
+pub fn TraceComparison::html(Self, max_changes? : Int32) -> String
 pub fn TraceComparison::is_identical(Self) -> Bool
 pub fn TraceComparison::json(Self) -> String
-pub fn TraceComparison::removed_count(Self) -> Int
+pub fn TraceComparison::removed_count(Self) -> Int32
 pub fn TraceComparison::report(Self) -> String
-pub fn TraceComparison::status_change_count(Self) -> Int
+pub fn TraceComparison::status_change_count(Self) -> Int32
 
 pub(all) enum TraceSelection {
   All
   Page(String)
-  Entry(Int)
+  Entry(Int32)
 }
 pub fn TraceSelection::description(Self) -> String
-pub fn TraceSelection::entry(Int) -> Self
+pub fn TraceSelection::entry(Int32) -> Self
 pub fn TraceSelection::page(String) -> Self
 
 // Type aliases

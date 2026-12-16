@@ -14,7 +14,7 @@ let html_default_findings = 100
 let html_hard_finding_limit = 250
 
 ///|
-fn html_escape_limited(value : String, max_chars : Int) -> String {
+fn html_escape_limited(value : String, max_chars : Int32) -> String {
   let out = StringBuilder()
   let limit = if max_chars < 0 { 0 } else { max_chars }
   let mut count = 0
@@ -57,7 +57,7 @@ fn html_severity_class(severity : Severity) -> String {
 /// to 250, defaults to 100, and truncates long source/path/replacement fields.
 pub fn RedactionResult::audit_html(
   self : RedactionResult,
-  max_findings? : Int = html_default_findings,
+  max_findings~ : Int32 = html_default_findings,
 ) -> String {
   let limit = if max_findings < 0 {
     0

@@ -215,7 +215,7 @@ fn is_redaction_marker(value : String) -> Bool {
 }
 
 ///|
-fn char_at(value : String, index : Int) -> Char {
+fn char_at(value : String, index : Int32) -> Char {
   value.get_char(index).unwrap()
 }
 
@@ -313,7 +313,7 @@ fn redact_emails(value : String) -> String {
 }
 
 ///|
-fn parse_octet(value : String, start : Int) -> Int? {
+fn parse_octet(value : String, start : Int32) -> Int32? {
   let mut cursor = start
   let mut number = 0
   let mut count = 0
@@ -409,7 +409,7 @@ fn classify_text_redaction(
 }
 
 ///|
-fn last_at(value : String, start : Int, end : Int) -> Int? {
+fn last_at(value : String, start : Int32, end : Int32) -> Int32? {
   let mut cursor = start
   let mut found = None
   while cursor < end {
@@ -426,7 +426,7 @@ fn last_at(value : String, start : Int, end : Int) -> Int? {
 }
 
 ///|
-fn authority_end(value : String, start : Int, limit : Int) -> Int {
+fn authority_end(value : String, start : Int32, limit : Int32) -> Int32 {
   let mut cursor = start
   while cursor < limit {
     let char = char_at(value, cursor)
