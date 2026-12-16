@@ -78,6 +78,26 @@ test "drop body policy replaces payload text" {
 }
 
 ///|
+test "drop body policy is idempotent and verifies clean" {
+  let source =
+    #|{"log":{"entries":[{"request":{"url":"https://example.com/","headers":[],"queryString":[],"cookies":[],"postData":{"mimeType":"text/plain","text":"drop-request-secret"},"headersSize":0,"bodySize":20},"response":{"status":200,"headers":[],"cookies":[],"content":{"mimeType":"text/plain","text":"drop-response-secret"},"headersSize":0,"bodySize":21},"timings":{}}]}}
+  let options = @traceveil.RedactionOptions::new(body_policy=@traceveil.Drop)
+  let first = @traceveil.sanitize_har(source, options~)
+  let sanitized = first.sanitized_har()
+  assert_eq(first.redaction_count(), 2)
+  assert_false(sanitized.contains("drop-request-secret"))
+  assert_false(sanitized.contains("drop-response-secret"))
+  assert_true(sanitized.contains("[REDACTED:body]"))
+
+  let second = @traceveil.sanitize_har(sanitized, options~)
+  assert_true(second.is_clean())
+  assert_eq(second.sanitized_har(), sanitized)
+  let verification = @traceveil.verify_har(sanitized, options~)
+  assert_true(verification.is_clean())
+  assert_true(verification.verification_report().contains("**PASS**"))
+}
+
+///|
 test "keep body policy retains harmless text but redacts explicit fields" {
   let source =
     #|{"log":{"entries":[{"request":{"url":"https://example.com/","headers":[],"queryString":[],"cookies":[],"postData":{"mimeType":"application/json","text":"{\"password\":\"body-password-secret\",\"email\":\"alice@example.com\",\"request_id\":\"req-123\"}"},"headersSize":0,"bodySize":0},"response":{"status":200,"headers":[],"cookies":[],"content":{"mimeType":"text/plain","text":""},"headersSize":0,"bodySize":0},"timings":{}}]}}
@@ -175,7 +195,7 @@ test "sarif audit output is standard secret-free and reviewable" {
   )
   assert_true(sarif.contains("\"version\": \"2.1.0\""))
   assert_true(sarif.contains("\"name\": \"TraceVeil\""))
-  assert_true(sarif.contains("\"semanticVersion\": \"0.10.0\""))
+  assert_true(sarif.contains("\"semanticVersion\": \"0.10.1\""))
   assert_true(sarif.contains("\"ruleId\": \"traceveil/authorization\""))
   assert_true(sarif.contains("\"ruleId\": \"traceveil/query-secret\""))
   assert_true(sarif.contains("\"level\": \"error\""))

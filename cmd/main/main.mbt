@@ -591,7 +591,7 @@ fn main {
     return
   }
   if all_args.length() == 2 && all_args[1] == "--version" {
-    println("TraceVeil 0.10.0")
+    println("TraceVeil 0.10.1")
     return
   }
   let args = if all_args.length() > 0 { all_args[1:].to_owned() } else { [] }

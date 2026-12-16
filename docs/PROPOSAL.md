@@ -90,6 +90,13 @@ TraceVeil does not attempt to replace those packages. Its contribution is the en
 - Map categories and severities to stable rules without exposing original values.
 - Add deterministic partial fingerprints for CI deduplication.
 
+### Submission acceptance gate
+
+- Make `drop` body redaction idempotent and verify cleanly after redaction.
+- Exercise both clean and failing SARIF verification through the real CLI.
+- Package the module and validate its required delivery files in one command.
+- Run the same acceptance script in CI.
+
 ### HAR regression comparison
 
 - Compare sanitized traces by method, host, and path.

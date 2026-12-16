@@ -225,7 +225,9 @@ fn redact_body_text(
   match options.body_policy {
     Drop => {
       let replacement = "[REDACTED:body]"
-      add_finding(state, path, BodySecret, replacement)
+      if text != replacement {
+        add_finding(state, path, BodySecret, replacement)
+      }
       replacement
     }
     Keep => {

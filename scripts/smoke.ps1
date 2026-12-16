@@ -8,6 +8,18 @@ moon run cmd/main -- redact examples/sample.har `
   --report (Join-Path $tmpDir "sample.report.md") `
   --receipt (Join-Path $tmpDir "sample.receipt.json")
 
+$dropSafe = Join-Path $tmpDir "sample.drop.safe.har"
+$dropReport = Join-Path $tmpDir "sample.drop.report.md"
+$dropReceipt = Join-Path $tmpDir "sample.drop.receipt.json"
+moon run cmd/main -- redact examples/sample.har `
+  --body drop `
+  --out $dropSafe `
+  --report $dropReport `
+  --receipt $dropReceipt
+if ($LASTEXITCODE -ne 0) {
+  throw "Drop body policy failed automatic post-redaction verification"
+}
+
 moon run cmd/main -- redact examples/custom-rules.har `
   --config examples/traceveil.rules.json `
   --out (Join-Path $tmpDir "custom-rules.safe.har") `
@@ -96,6 +108,9 @@ $files = @(
   (Join-Path $tmpDir "sample.safe.har"),
   (Join-Path $tmpDir "sample.report.md"),
   (Join-Path $tmpDir "sample.receipt.json"),
+  $dropSafe,
+  $dropReport,
+  $dropReceipt,
   $auditSarif
 )
 
@@ -163,7 +178,7 @@ $sarif = Get-Content -Raw $auditSarif | ConvertFrom-Json
 if ($sarif.version -ne "2.1.0" -or
     $sarif.runs.Count -ne 1 -or
     $sarif.runs[0].tool.driver.name -ne "TraceVeil" -or
-    $sarif.runs[0].tool.driver.semanticVersion -ne "0.10.0" -or
+    $sarif.runs[0].tool.driver.semanticVersion -ne "0.10.1" -or
     $sarif.runs[0].tool.driver.rules.Count -ne 10 -or
     $sarif.runs[0].results.Count -ne 12 -or
     $sarif.runs[0].properties.clean -ne $false) {
@@ -212,6 +227,13 @@ if ($receipt.verified -ne $true -or
   throw "Redaction receipt digests are invalid"
 }
 
+$dropReceiptData = Get-Content -Raw $dropReceipt | ConvertFrom-Json
+if ($dropReceiptData.verified -ne $true -or
+    $dropReceiptData.policy.body_policy -ne "drop" -or
+    -not (Get-Content -Raw $dropSafe).Contains("[REDACTED:body]")) {
+  throw "Drop-policy receipt or sanitized body is invalid"
+}
+
 $comparison = Get-Content -Raw $comparisonJson | ConvertFrom-Json
 if ($comparison.summary.changes -ne 4 -or
     $comparison.summary.added -ne 1 -or
@@ -244,6 +266,30 @@ $unsafeVerificationCode = $LASTEXITCODE
 $ErrorActionPreference = $previousErrorAction
 if ($unsafeVerificationCode -eq 0) {
   throw "Verification accepted an unsafe trace"
+}
+
+$unsafeSarif = Join-Path $tmpDir "unsafe.verification.sarif"
+$ErrorActionPreference = "Continue"
+moon run cmd/main -- verify examples/sample.har `
+  --format sarif `
+  --report $unsafeSarif 2>$null | Out-Null
+$unsafeSarifCode = $LASTEXITCODE
+$ErrorActionPreference = $previousErrorAction
+if ($unsafeSarifCode -eq 0) {
+  throw "SARIF verification accepted an unsafe trace"
+}
+if (-not (Test-Path -LiteralPath $unsafeSarif)) {
+  throw "SARIF verification did not write its failing report"
+}
+$unsafeSarifData = Get-Content -Raw $unsafeSarif | ConvertFrom-Json
+if ($unsafeSarifData.runs[0].results.Count -ne 12 -or
+    $unsafeSarifData.runs[0].properties.clean -ne $false) {
+  throw "Failing SARIF verification results are invalid"
+}
+foreach ($value in $forbidden) {
+  if ((Get-Content -Raw $unsafeSarif).Contains($value)) {
+    throw "Failing SARIF verification exposed a sensitive value: $value"
+  }
 }
 
 $ErrorActionPreference = "Continue"

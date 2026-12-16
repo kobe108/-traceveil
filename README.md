@@ -98,7 +98,7 @@ Available body policies:
 | Policy | Behavior |
 |---|---|
 | `redact` | Parse JSON bodies, redact sensitive keys and identifiers, and retain structure |
-| `drop` | Replace request and response body text with `[REDACTED:body]` |
+| `drop` | Replace request and response body text with `[REDACTED:body]`; repeated verification treats the marker as already redacted |
 | `keep` | Keep harmless body text while redacting explicit credential fields |
 
 Use `audit --strict` in CI when any finding should fail the job.
@@ -239,7 +239,7 @@ The schema includes:
   "schema_version": 1,
   "tool": {
     "name": "TraceVeil",
-    "version": "0.10.0"
+    "version": "0.10.1"
   },
   "source": "trace.har",
   "selection": "all",
@@ -416,7 +416,7 @@ The current implementation includes:
 - automated tests covering the main redaction paths
 - a checked-in end-to-end HAR example and report
 
-The `0.10.0` release adds SARIF 2.1.0 audit and verification output with stable finding fingerprints. The next steps are tracked in [docs/PROPOSAL.md](docs/PROPOSAL.md).
+The `0.10.1` release fixes idempotent verification for the `drop` body policy, expands CLI regression coverage for SARIF success and failure paths, and adds a one-command acceptance gate. The next steps are tracked in [docs/PROPOSAL.md](docs/PROPOSAL.md).
 
 ## Development
 
@@ -439,6 +439,18 @@ On a Unix-like shell:
 ```bash
 sh scripts/smoke.sh
 ```
+
+Run the complete submission acceptance gate:
+
+```powershell
+powershell -NoProfile -ExecutionPolicy Bypass -File scripts\acceptance.ps1
+```
+
+```bash
+sh scripts/acceptance.sh
+```
+
+The acceptance gate runs formatting, warning-free checks, all tests, a Release build, CLI version verification, the privacy smoke suite, `moon package`, and package-content checks. GitHub Actions runs the same shell gate, so the acceptance claims in the application are exercised on every push.
 
 ## Why it does not duplicate existing Mooncakes packages
 

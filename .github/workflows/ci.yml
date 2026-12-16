@@ -27,14 +27,12 @@ jobs:
       - name: Normalize formatting for current toolchain
         run: moon fmt
 
-      - name: Type-check without warnings
-        run: moon check -d
+      - name: Run end-to-end acceptance gate
+        run: sh scripts/acceptance.sh
 
-      - name: Run tests
-        run: moon test
-
-      - name: Build release CLI
-        run: moon build --release
-
-      - name: Run privacy smoke test
-        run: sh scripts/smoke.sh
+      - name: Upload packaged module
+        uses: actions/upload-artifact@v4
+        with:
+          name: kobe108-traceveil-0.10.1
+          path: _build/publish/kobe108-traceveil-0.10.1.zip
+          if-no-files-found: error

@@ -9,6 +9,12 @@ moon run cmd/main -- redact examples/sample.har \
   --report "$tmp_dir/sample.report.md" \
   --receipt "$tmp_dir/sample.receipt.json"
 
+moon run cmd/main -- redact examples/sample.har \
+  --body drop \
+  --out "$tmp_dir/sample.drop.safe.har" \
+  --report "$tmp_dir/sample.drop.report.md" \
+  --receipt "$tmp_dir/sample.drop.receipt.json"
+
 moon run cmd/main -- redact examples/custom-rules.har \
   --config examples/traceveil.rules.json \
   --out "$tmp_dir/custom-rules.safe.har" \
@@ -73,6 +79,9 @@ do
     "$tmp_dir/sample.safe.har" \
     "$tmp_dir/sample.report.md" \
     "$tmp_dir/sample.receipt.json" \
+    "$tmp_dir/sample.drop.safe.har" \
+    "$tmp_dir/sample.drop.report.md" \
+    "$tmp_dir/sample.drop.receipt.json" \
     "$tmp_dir/sample.audit.sarif"
   then
     echo "Sensitive sample value remained after redaction: $forbidden" >&2
@@ -96,7 +105,7 @@ done
 for expected in \
   '"version": "2.1.0"' \
   '"name": "TraceVeil"' \
-  '"semanticVersion": "0.10.0"' \
+  '"semanticVersion": "0.10.1"' \
   '"traceveil/v1":'
 do
   if ! grep -F "$expected" "$tmp_dir/sample.audit.sarif" >/dev/null; then
@@ -110,6 +119,12 @@ if [ "$(grep -c '"ruleId":' "$tmp_dir/sample.audit.sarif")" -ne 12 ]; then
 fi
 if ! grep -F '"results": []' "$tmp_dir/sample.verification.sarif" >/dev/null; then
   echo "Clean SARIF verification should have no results" >&2
+  exit 1
+fi
+if ! grep -F '"body_policy": "drop"' "$tmp_dir/sample.drop.receipt.json" >/dev/null ||
+  ! grep -F '[REDACTED:body]' "$tmp_dir/sample.drop.safe.har" >/dev/null
+then
+  echo "Drop body policy verification failed" >&2
   exit 1
 fi
 

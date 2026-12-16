@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.10.1 - 2026-12-17
+
+- Fixed automatic verification after `redact --body drop`.
+- Treated `[REDACTED:body]` as an idempotent drop-policy marker.
+- Added CLI smoke coverage for successful and failing SARIF verification.
+- Added one-command Windows and Unix acceptance gates and wired them into CI.
+- Added package-content checks for the CLI, core files, and SARIF example.
+
 ## 0.10.0 - 2026-12-11
 
 - Added SARIF 2.1.0 output for `audit --format sarif`.
