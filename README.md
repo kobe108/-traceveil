@@ -41,7 +41,7 @@ Before: /orders?access_token=tok_live_123&page=2
 After:  /orders?access_token=[REDACTED:query-secret:00142ca6]&page=2
 ```
 
-The suffix is the first 8 hex characters of SHA-256, so the same input value receives the same marker across runs and toolchain builds. A security-critical tool should not claim that deterministic hashing is cryptographic anonymization, so TraceVeil labels it as redaction rather than anonymity.
+By default, the suffix is the first 8 hex characters of SHA-256, so the same input value receives the same marker across runs and toolchain builds. `--key-env` switches to a 16-hex-character HMAC-SHA256 prefix derived from a caller-supplied key. A security-critical tool should not claim that deterministic hashing is cryptographic anonymization, so TraceVeil labels it as redaction rather than anonymity.
 
 ## Quick start
 
@@ -92,6 +92,18 @@ moon run cmd/main -- redact trace.har \
   --out trace.safe.har \
   --body drop
 ```
+
+Use keyed HMAC fingerprints without putting the key on the command line:
+
+```bash
+TRACEVEIL_KEY="$(cat /path/to/key)" \
+moon run cmd/main -- redact trace.har \
+  --out trace.safe.har \
+  --receipt trace.receipt.json \
+  --key-env TRACEVEIL_KEY
+```
+
+The environment variable must contain at least 16 characters. The key is never included in the HAR, Markdown report, JSON report, SARIF report, receipt, or console output.
 
 Available body policies:
 
@@ -168,6 +180,7 @@ Before writing output, `redact` re-scans the sanitized document with the same po
 - source and output SHA-256 digests;
 - entry counts and selection;
 - body policy and detection switches;
+- marker mode (`sha256-prefix` or `hmac-sha256`) and fingerprint length;
 - finding and severity totals;
 - automatic verification status.
 
@@ -239,7 +252,7 @@ The schema includes:
   "schema_version": 1,
   "tool": {
     "name": "TraceVeil",
-    "version": "0.10.1"
+    "version": "0.11.0"
   },
   "source": "trace.har",
   "selection": "all",
@@ -393,6 +406,8 @@ TraceVeil is a deterministic, best-effort sanitizer. It does not prove that ever
 - Never place a real production HAR in a public issue or repository.
 - Use synthetic fixtures for tests and demonstrations.
 - Treat retained request metadata as potentially sensitive.
+- Protect any HMAC key as a secret; rotating it changes future pseudonyms and breaks equality linkage with prior outputs.
+- HMAC reduces offline guessing of low-entropy values but does not prevent linkage between equal values and is not a formal anonymity guarantee.
 - Add organization-specific rules for proprietary credential formats when needed.
 
 See [SECURITY.md](SECURITY.md) for reporting vulnerabilities.
@@ -413,10 +428,11 @@ The current implementation includes:
 - pass/fail verification gates for sanitized traces
 - baseline/candidate HAR regression comparison
 - deterministic redaction receipts with SHA-256 digests
+- optional HMAC-SHA256 keyed fingerprints with key-free receipts and reports
 - automated tests covering the main redaction paths
 - a checked-in end-to-end HAR example and report
 
-The `0.10.1` release fixes idempotent verification for the `drop` body policy, expands CLI regression coverage for SARIF success and failure paths, and adds a one-command acceptance gate. The next steps are tracked in [docs/PROPOSAL.md](docs/PROPOSAL.md).
+The `0.11.0` release adds optional HMAC-SHA256 keyed fingerprints for low-entropy credential values while keeping keys out of every artifact. The next steps are tracked in [docs/PROPOSAL.md](docs/PROPOSAL.md).
 
 ## Development
 

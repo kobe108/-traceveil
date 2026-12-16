@@ -4,6 +4,7 @@
 - Selection: `page: page_checkout`
 - HAR entries: 2
 - Findings: 5
+- Fingerprint: sha256-prefix (8 hex characters)
 - Severity: 4 high, 1 medium, 0 low
 - Result: **redaction performed**
 

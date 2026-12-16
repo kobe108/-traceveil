@@ -4,6 +4,7 @@
 - Selection: `all`
 - HAR entries: 1
 - Findings: 7
+- Fingerprint: sha256-prefix (8 hex characters)
 - Severity: 5 high, 2 medium, 0 low
 - Result: **redaction performed**
 

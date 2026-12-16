@@ -20,6 +20,8 @@ For a suspected vulnerability:
 TraceVeil is a best-effort sanitizer, not a formal anonymization system.
 
 - It uses deterministic fingerprints for stable replacement labels.
+- Keyed HMAC mode reduces offline guessing but still links equal values and reveals that the same value appeared more than once.
+- HMAC keys must come from a secret manager or environment variable and must never be committed or included in an output artifact.
 - A fingerprint is not a cryptographic anonymization guarantee.
 - Patterns may miss proprietary or unusually encoded secrets.
 - Preserved metadata can still identify a person or system.

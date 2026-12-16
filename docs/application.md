@@ -4,9 +4,9 @@
 | --- | --- |
 | 参赛者 | kobe108 |
 | 开源仓库 | https://github.com/kobe108/-traceveil （公开，Apache-2.0，CI 绿） |
-| 交付版本 | GitHub main / tag `v0.10.1`；`moon package` 生成可校验的 `kobe108-traceveil-0.10.1.zip` |
+| 交付版本 | GitHub main / tag `v0.11.0`；`moon package` 生成可校验的 `kobe108-traceveil-0.11.0.zip` |
 | 语言与依赖 | MoonBit；核心库使用官方 `moonbitlang/x` 的 crypto 与 fs；无远程服务依赖 |
-| 规模 | Native 26 项测试通过；10 个脱敏规则类别、1 份回执、1 份 SARIF 审查文档 |
+| 规模 | Native 28 项测试通过；10 个脱敏类别、SHA-256/HMAC 双指纹模式、回执与 SARIF |
 
 ## 一、目标与场景
 
@@ -18,28 +18,28 @@
 
 **不是通用文本替换。** TraceVeil 按 HAR 1.2 结构遍历 headers、cookies、queryString、URL、postData、content 与 serverIPAddress，字段语义决定处理策略。
 
-**不是匿名化承诺。** 指纹只保证同值在跨运行中产生同一标记，便于排障与回归；工具明确声明自己是确定性、best-effort 脱敏，不宣称形式化匿名。
+**不是匿名化承诺。** 默认 SHA-256 与可选 HMAC-SHA256 都只提供确定性标记；HMAC 降低低熵值离线猜测风险，但仍会暴露同值关联，不宣称形式化匿名。
 
-**是完整的发布前工作流。** 覆盖审计、页面/请求最小化、稳定脱敏、`drop` 幂等复检、SHA-256 回执、轨迹回归和 SARIF 审查，不是只删除几个测试关键词。
+**是完整的发布前工作流。** 覆盖审计、数据最小化、默认/密钥化脱敏、`drop` 幂等复检、SHA-256 回执、轨迹回归和 SARIF 审查，不是只删除几个测试关键词。
 
-**覆盖可机器验证。** 敏感值不会进入报告或 SARIF；回执可核对输入/输出摘要；SARIF 使用标准 schema、稳定规则 ID 与 `traceveil/v1` 指纹。
+**覆盖可机器验证。** 敏感值与 HMAC 密钥不会进入任何产物；回执记录摘要、指纹模式与长度；SARIF 使用标准 schema、稳定规则 ID 与 `traceveil/v1` 指纹。
 
 ## 三、技术路线
 
 ```text
 HAR JSON -> semantic traversal -> selection -> rule classification
-         -> stable markers -> automatic verify -> report/receipt/SARIF
+         -> SHA-256/HMAC markers -> automatic verify -> report/receipt/SARIF
 ```
 
 | 阶段 | 实现与依据 | 精度声明 |
 | --- | --- | --- |
 | 解析与遍历 | 校验 HAR 对象、log/entries 结构，递归访问请求、响应、Cookie、查询参数和 JSON Body | 对支持的 HAR 1.2 子集精确 |
 | 规则分类 | Authorization、Cookie、API Key、查询凭据、邮箱、IPv4、服务器标识与配置化组织规则 | 分类和 allowlist 可测试 |
-| 稳定脱敏 | 同值使用 SHA-256 前 8 位生成稳定标记；普通标记与 `[REDACTED:body]` 均保持幂等 | 跨构建可复现 |
+| 稳定脱敏 | 默认 SHA-256 前 8 位；`--key-env` 使用 HMAC-SHA256 前 16 位；密钥不落盘 | 跨构建、跨密钥域可复现 |
 | 验证与回执 | `verify` 重新扫描；`redact` 写文件前自动复检；回执记录输入/输出 SHA-256 与策略 | 可机器核验 |
 | SARIF 审查 | 将类别和严重级别映射到 10 条规则、位置、修复建议和稳定 partial fingerprint | 符合 SARIF 2.1.0 结构 |
 
-**支持范围**：三种 Body 策略、JSON 规则与 allowlist、`--page`/`--entry` 选择、文本/JSON/HTML/SARIF 报告，以及 baseline/candidate HAR 行为比较。
+**支持范围**：三种 Body 策略、JSON 规则与 allowlist、`--key-env` HMAC、`--page`/`--entry` 选择、文本/JSON/HTML/SARIF 报告与 baseline/candidate 比较。
 
 **明确边界**：不解析任意浏览器扩展语义，不恢复被删除的数据，不证明未知私有格式一定不存在，不上传或托管真实网络轨迹；用户仍须在发布前人工复核。
 
@@ -48,7 +48,7 @@ HAR JSON -> semantic traversal -> selection -> rule classification
 | 能力 | 交付物 | 状态 |
 | --- | --- | --- |
 | 隐私审计与语义定位 | `har.mbt`、`scanner.mbt`、JSON/HTML 报告 | 已完成 |
-| 稳定脱敏与策略 | CLI、可复用库 API、Body 策略、自定义规则、allowlist | 已完成 |
+| 稳定脱敏与策略 | CLI、库 API、Body 策略、自定义规则、allowlist、可选 HMAC-SHA256 | 已完成 |
 | 安全验证 | `verify` 文本/JSON/SARIF 输出与非零失败门禁 | 已完成 |
 | 可验证回执 | `redact --receipt`、输入/输出 SHA-256、策略与发现统计 | 已完成 |
 | SARIF 代码扫描接入 | `audit/verify --format sarif`、规则元数据、稳定结果指纹 | 已完成并纳入验收 |
@@ -59,12 +59,12 @@ HAR JSON -> semantic traversal -> selection -> rule classification
 | 步骤 | 功能 |
 | --- | --- |
 | `moon fmt --check` + `moon check -d` | 格式一致且零警告 |
-| `moon test` | 26/26 通过：文本、URL、HAR、策略、`drop` 幂等、规则、回执、HTML、比较与 SARIF |
+| `moon test` | 28/28 通过：文本、URL、HAR、策略、`drop` 幂等、HMAC 向量、规则、回执、HTML、比较与 SARIF |
 | `moon build --release` | Native Release CLI 构建成功 |
-| `scripts/acceptance.ps1` / `sh scripts/acceptance.sh` | 一键贯通格式、检查、26 项测试、构建、冒烟、CLI 版本、SARIF、`drop` 复检与打包 |
+| `scripts/acceptance.ps1` / `sh scripts/acceptance.sh` | 一键贯通格式、零警告、28 项测试、构建、SARIF、`drop`、HMAC 密钥零泄漏与打包 |
 | `audit examples/sample.har --format sarif` | 1 个 run、10 条规则、12 条结果，规则引用与结果位置完整 |
 | `verify sample.safe.har --format sarif` | `results` 为空且 `clean: true`，安全轨迹通过门禁 |
-| `moon package` | 生成 `kobe108-traceveil-0.10.1.zip`，包内 CLI、核心文件与 SARIF 示例检查通过 |
-| 确定性检查 | 同输入重复生成的标记、回执与 SARIF partial fingerprints 一致 |
+| `moon package` | 生成 `kobe108-traceveil-0.11.0.zip`，包内 CLI、核心文件与 SARIF 示例检查通过 |
+| 确定性与安全 | 同输入同密钥标记稳定、换密钥不可关联；密钥不进入 HAR、报告、回执或 SARIF |
 
 **材料**：[项目说明](https://github.com/kobe108/-traceveil/blob/main/README.md)、[整改说明](https://github.com/kobe108/-traceveil/blob/main/docs/REMEDIATION.md)、[工程方案](https://github.com/kobe108/-traceveil/blob/main/docs/PROPOSAL.md)、[脱敏回执](https://github.com/kobe108/-traceveil/blob/main/examples/sample.receipt.json)、[SARIF 示例](https://github.com/kobe108/-traceveil/blob/main/examples/sample.audit.sarif) 与 CI 记录。

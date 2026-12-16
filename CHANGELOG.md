@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.11.0 - 2026-12-17
+
+- Added optional HMAC-SHA256 marker fingerprints through `--key-env`.
+- Increased keyed marker fingerprints to 16 hex characters while retaining the compatible SHA-256 default.
+- Recorded marker mode and fingerprint length in redaction reports and receipts without including the key.
+- Added deterministic, key-scope, key-free-output, missing-key, and CLI smoke tests.
+- Kept verification idempotent without requiring the HMAC key.
+
 ## 0.10.1 - 2026-12-17
 
 - Fixed automatic verification after `redact --body drop`.

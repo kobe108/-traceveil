@@ -6,9 +6,11 @@ fn help_text() -> String {
   "                           [--format text|json|html|sarif]\n" +
   "                           [--max-findings <0-250>] [--report <path>]\n" +
   "                           [--page <id> | --entry <index>] [--strict]\n" +
+  "                           [--key-env <ENV_VAR>]\n" +
   "  traceveil redact <input.har> --out <safe.har> [--report <path.md>]\n" +
   "                          [--config <rules.json>] [--body redact|drop|keep]\n" +
   "                          [--page <id> | --entry <index>] [--receipt <path.json>]\n" +
+  "                          [--key-env <ENV_VAR>]\n" +
   "  traceveil verify <safe.har> [--config <rules.json>]\n" +
   "                          [--format text|json|sarif] [--report <path>]\n" +
   "                          [--page <id> | --entry <index>]\n" +
@@ -21,6 +23,8 @@ fn help_text() -> String {
   "  redact  Keep document shape and remove sensitive fields (default)\n" +
   "  drop    Replace request/response bodies with a redaction marker\n" +
   "  keep    Keep body text, but still sanitize explicit credential fields\n\n" +
+  "Keyed fingerprints:\n" +
+  "  --key-env NAME  Read an HMAC-SHA256 key (16+ characters) from an environment variable\n\n" +
   "Exit behavior:\n" +
   "  audit --strict exits with an error when findings are present.\n"
 }
@@ -34,6 +38,7 @@ struct Cli {
   mut report_path : String?
   mut receipt_path : String?
   mut config_path : String?
+  mut key_env : String?
   mut body_policy : @traceveil.BodyPolicy
   mut body_explicit : Bool
   mut audit_format : AuditFormat
@@ -152,6 +157,7 @@ fn parse_cli(args : Array[String]) -> Cli raise {
     report_path: None,
     receipt_path: None,
     config_path: None,
+    key_env: None,
     body_policy: @traceveil.Redact,
     body_explicit: false,
     audit_format: Text,
@@ -192,6 +198,16 @@ fn parse_cli(args : Array[String]) -> Cli raise {
           fail("Missing path after --config")
         }
         cli.config_path = Some(args[index + 1])
+        index += 2
+      }
+      "--key-env" => {
+        if index + 1 >= args.length() {
+          fail("Missing environment variable name after --key-env")
+        }
+        if args[index + 1].is_empty() {
+          fail("--key-env requires a non-empty environment variable name")
+        }
+        cli.key_env = Some(args[index + 1])
         index += 2
       }
       "--body" => {
@@ -324,6 +340,14 @@ fn parse_cli(args : Array[String]) -> Cli raise {
       }
     None => ()
   }
+  match cli.key_env {
+    Some(_) =>
+      match command {
+        "audit" | "redact" => ()
+        _ => fail("--key-env is only available for audit and redact")
+      }
+    None => ()
+  }
   cli
 }
 
@@ -410,6 +434,21 @@ fn process(cli : Cli) -> Unit {
     return
   }
   let source = read_input(cli.input)
+  let marker_key = match cli.key_env {
+    Some(name) =>
+      match @env.get_env_var(name) {
+        Some(value) =>
+          if value.length() < 16 {
+            abort(
+              "Environment variable \{name} must contain at least 16 characters",
+            )
+          } else {
+            Some(value)
+          }
+        None => abort("Environment variable \{name} is not set")
+      }
+    None => None
+  }
   let rules = match cli.config_path {
     None => @traceveil.RuleConfig::empty()
     Some(path) => {
@@ -422,6 +461,10 @@ fn process(cli : Cli) -> Unit {
   let mut options = @traceveil.RedactionOptions::from_rules(rules)
   if cli.body_explicit {
     options = options.with_body_policy(cli.body_policy)
+  }
+  match marker_key {
+    Some(key) => options = options.with_marker_key(key)
+    None => ()
   }
   let selection = match (cli.page_id, cli.entry_index) {
     (Some(page_id), None) => @traceveil.TraceSelection::page(page_id)
@@ -564,6 +607,7 @@ fn process(cli : Cli) -> Unit {
       println(
         "Sanitized \{result.entry_count()} HAR entries; redacted \{result.redaction_count()} sensitive item(s).",
       )
+      println("Fingerprint: \{result.marker_mode()}")
       println("Selection: \{selection.description()}")
       println("HAR: \{output}")
       println("Report: \{report_path}")
@@ -591,7 +635,7 @@ fn main {
     return
   }
   if all_args.length() == 2 && all_args[1] == "--version" {
-    println("TraceVeil 0.10.1")
+    println("TraceVeil 0.11.0")
     return
   }
   let args = if all_args.length() > 0 { all_args[1:].to_owned() } else { [] }

@@ -71,16 +71,29 @@ pub fn FindingKind::output(Self, &Logger) -> Unit
 pub fn FindingKind::to_string(Self) -> String
 pub impl Show for FindingKind
 
+#derive(Eq)
+pub(all) enum MarkerMode {
+  Standard
+  Hmac
+}
+pub fn MarkerMode::equal(Self, Self) -> Bool
+pub fn MarkerMode::not_equal(Self, Self) -> Bool
+pub fn MarkerMode::output(Self, &Logger) -> Unit
+pub fn MarkerMode::to_string(Self) -> String
+pub impl Show for MarkerMode
+
 pub struct RedactionOptions {
   body_policy : BodyPolicy
   redact_emails : Bool
   redact_ip_addresses : Bool
   redact_server_ip : Bool
+  marker_key : String?
   rules : RuleConfig
 }
 pub fn RedactionOptions::from_rules(RuleConfig) -> Self
-pub fn RedactionOptions::new(body_policy? : BodyPolicy, redact_emails? : Bool, redact_ip_addresses? : Bool, redact_server_ip? : Bool, rules? : RuleConfig) -> Self
+pub fn RedactionOptions::new(body_policy? : BodyPolicy, redact_emails? : Bool, redact_ip_addresses? : Bool, redact_server_ip? : Bool, marker_key? : String?, rules? : RuleConfig) -> Self
 pub fn RedactionOptions::with_body_policy(Self, BodyPolicy) -> Self
+pub fn RedactionOptions::with_marker_key(Self, String) -> Self
 
 pub struct RedactionResult {
   sanitized_json : @json.Json
@@ -96,15 +109,19 @@ pub struct RedactionResult {
   redact_emails : Bool
   redact_ip_addresses : Bool
   redact_server_ip : Bool
+  marker_mode : MarkerMode
+  fingerprint_length : Int32
   custom_rule_count : Int32
 }
 pub fn RedactionResult::audit_html(Self, max_findings? : Int32) -> String
 pub fn RedactionResult::audit_json(Self) -> String
 pub fn RedactionResult::entry_count(Self) -> Int32
 pub fn RedactionResult::findings(Self) -> Array[Finding]
+pub fn RedactionResult::fingerprint_length(Self) -> Int32
 pub fn RedactionResult::high_finding_count(Self) -> Int32
 pub fn RedactionResult::is_clean(Self) -> Bool
 pub fn RedactionResult::low_finding_count(Self) -> Int32
+pub fn RedactionResult::marker_mode(Self) -> MarkerMode
 pub fn RedactionResult::medium_finding_count(Self) -> Int32
 pub fn RedactionResult::receipt_json(Self, output_name? : String, verified? : Bool) -> String
 pub fn RedactionResult::redaction_count(Self) -> Int32

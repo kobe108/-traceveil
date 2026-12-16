@@ -2,7 +2,7 @@
   "schema_version": 1,
   "tool": {
     "name": "TraceVeil",
-    "version": "0.10.1"
+    "version": "0.11.0"
   },
   "source": {
     "name": "examples/sample.har",
@@ -20,6 +20,8 @@
     "redact_emails": true,
     "redact_ip_addresses": true,
     "redact_server_ip": true,
+    "marker_mode": "sha256-prefix",
+    "fingerprint_length": 8,
     "custom_rules": 0
   },
   "summary": {

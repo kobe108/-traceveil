@@ -21,6 +21,55 @@ test "redaction fingerprint uses stable sha256 prefix" {
 }
 
 ///|
+test "hmac marker is deterministic and key scoped" {
+  let keyed = @traceveil.RedactionOptions::new(
+    marker_key=Some("0123456789abcdef"),
+  )
+  let other = @traceveil.RedactionOptions::new(
+    marker_key=Some("fedcba9876543210"),
+  )
+  let first = @traceveil.sanitize_text("Bearer hello", options=keyed)
+  let second = @traceveil.sanitize_text("Bearer hello", options=keyed)
+  let different = @traceveil.sanitize_text("Bearer hello", options=other)
+  assert_eq(first, "Bearer [REDACTED:authorization:713ba20d2e5fdfbc]")
+  assert_eq(first, second)
+  assert_true(different != first)
+  assert_true(different.has_prefix("Bearer [REDACTED:authorization:"))
+  assert_true(different.contains("]"))
+}
+
+///|
+test "keyed HAR redaction records mode without exposing the key" {
+  let source =
+    #|{"log":{"entries":[{"request":{"url":"https://api.example.com/?token=keyed-secret","headers":[],"queryString":[],"cookies":[],"headersSize":0,"bodySize":0},"response":{"status":200,"headers":[],"cookies":[],"content":{"mimeType":"text/plain","text":""},"headersSize":0,"bodySize":0},"timings":{}}]}}
+  let key = "0123456789abcdef"
+  let options = @traceveil.RedactionOptions::new(marker_key=Some(key))
+  let first = @traceveil.sanitize_har(source, source_name="keyed.har", options~)
+  let second = @traceveil.sanitize_har(
+    source,
+    source_name="keyed.har",
+    options~,
+  )
+  assert_eq(first.sanitized_har(), second.sanitized_har())
+  assert_true(first.marker_mode() == @traceveil.Hmac)
+  assert_eq(first.fingerprint_length(), 16)
+  assert_true(
+    first.report().contains("Fingerprint: hmac-sha256 (16 hex characters)"),
+  )
+  let verification = @traceveil.verify_har(
+    first.sanitized_har(),
+    source_name="keyed.har",
+    options~,
+  )
+  assert_true(verification.is_clean())
+  let receipt = first.receipt_json(output_name="keyed.safe.har")
+  assert_true(receipt.contains("\"marker_mode\": \"hmac-sha256\""))
+  assert_true(receipt.contains("\"fingerprint_length\": 16"))
+  assert_false(receipt.contains(key))
+  assert_false(first.report().contains(key))
+}
+
+///|
 test "url sanitizer keeps routing data and redacts credentials" {
   let input = "https://api.example.com/v1/orders?access_token=secret-token&page=2#rows"
   let output = @traceveil.sanitize_url(input)
@@ -195,7 +244,7 @@ test "sarif audit output is standard secret-free and reviewable" {
   )
   assert_true(sarif.contains("\"version\": \"2.1.0\""))
   assert_true(sarif.contains("\"name\": \"TraceVeil\""))
-  assert_true(sarif.contains("\"semanticVersion\": \"0.10.1\""))
+  assert_true(sarif.contains("\"semanticVersion\": \"0.11.0\""))
   assert_true(sarif.contains("\"ruleId\": \"traceveil/authorization\""))
   assert_true(sarif.contains("\"ruleId\": \"traceveil/query-secret\""))
   assert_true(sarif.contains("\"level\": \"error\""))

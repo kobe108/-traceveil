@@ -33,6 +33,6 @@ jobs:
       - name: Upload packaged module
         uses: actions/upload-artifact@v4
         with:
-          name: kobe108-traceveil-0.10.1
-          path: _build/publish/kobe108-traceveil-0.10.1.zip
+          name: kobe108-traceveil-0.11.0
+          path: _build/publish/kobe108-traceveil-0.11.0.zip
           if-no-files-found: error

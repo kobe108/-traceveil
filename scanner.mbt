@@ -169,8 +169,22 @@ fn classify_header(key : String, options : RedactionOptions) -> FindingKind? {
 }
 
 ///|
-fn marker(kind : FindingKind, original : String) -> String {
-  let fingerprint = sha256_hex(original)[:8].to_owned()
+fn marker(
+  kind : FindingKind,
+  original : String,
+  options : RedactionOptions,
+) -> String {
+  let fingerprint = match options.marker_key {
+    Some(key) => {
+      let digest = @crypto.hmac(
+        @crypto.SHA256::new(),
+        @utf8.encode(key),
+        @utf8.encode(original),
+      )
+      @crypto.bytes_to_hex_string(digest)[:16].to_owned()
+    }
+    None => sha256_hex(original)[:8].to_owned()
+  }
   "[REDACTED:\{kind}:\{fingerprint}]"
 }
 
@@ -220,7 +234,7 @@ fn char_at(value : String, index : Int32) -> Char {
 }
 
 ///|
-fn redact_bearer_tokens(value : String) -> String {
+fn redact_bearer_tokens(value : String, options : RedactionOptions) -> String {
   let lower = ascii_lower(value)
   let out = StringBuilder()
   let mut cursor = 0
@@ -258,7 +272,7 @@ fn redact_bearer_tokens(value : String) -> String {
           if is_redaction_marker(token) {
             out.write_string(token)
           } else {
-            out.write_string(marker(Authorization, token))
+            out.write_string(marker(Authorization, token, options))
           }
         }
         cursor = token_end
@@ -273,7 +287,7 @@ fn redact_bearer_tokens(value : String) -> String {
 }
 
 ///|
-fn redact_emails(value : String) -> String {
+fn redact_emails(value : String, options : RedactionOptions) -> String {
   let out = StringBuilder()
   let mut cursor = 0
   let mut copied = 0
@@ -299,7 +313,7 @@ fn redact_emails(value : String) -> String {
     if local_part.length() > 0 && domain_has_dot && domain_ends_well {
       out.write_string(value[copied:left].to_owned())
       let email = value[left:right].to_owned()
-      out.write_string(marker(Email, email))
+      out.write_string(marker(Email, email, options))
       copied = right
       cursor = right
     } else {
@@ -330,7 +344,7 @@ fn parse_octet(value : String, start : Int32) -> Int32? {
 }
 
 ///|
-fn redact_ipv4(value : String) -> String {
+fn redact_ipv4(value : String, options : RedactionOptions) -> String {
   let out = StringBuilder()
   let mut cursor = 0
   let mut copied = 0
@@ -361,7 +375,7 @@ fn redact_ipv4(value : String) -> String {
                     ) => {
                     out.write_string(value[copied:cursor].to_owned())
                     let ip = value[cursor:end].to_owned()
-                    out.write_string(marker(IpAddress, ip))
+                    out.write_string(marker(IpAddress, ip, options))
                     copied = end
                     cursor = end
                   }
@@ -382,12 +396,12 @@ fn redact_ipv4(value : String) -> String {
 
 ///|
 fn redact_text(value : String, options : RedactionOptions) -> String {
-  let mut result = redact_bearer_tokens(value)
+  let mut result = redact_bearer_tokens(value, options)
   if options.redact_emails {
-    result = redact_emails(result)
+    result = redact_emails(result, options)
   }
   if options.redact_ip_addresses {
-    result = redact_ipv4(result)
+    result = redact_ipv4(result, options)
   }
   result
 }
@@ -397,11 +411,13 @@ fn classify_text_redaction(
   original : String,
   options : RedactionOptions,
 ) -> FindingKind? {
-  if redact_bearer_tokens(original) != original {
+  if redact_bearer_tokens(original, options) != original {
     Some(Authorization)
-  } else if options.redact_emails && redact_emails(original) != original {
+  } else if options.redact_emails &&
+    redact_emails(original, options) != original {
     Some(Email)
-  } else if options.redact_ip_addresses && redact_ipv4(original) != original {
+  } else if options.redact_ip_addresses &&
+    redact_ipv4(original, options) != original {
     Some(IpAddress)
   } else {
     None
@@ -461,7 +477,7 @@ fn redact_parameter_list(
           rebuilt.write_string(raw_value)
         } else {
           match classify_query_key(key, options) {
-            Some(kind) => rebuilt.write_string(marker(kind, raw_value))
+            Some(kind) => rebuilt.write_string(marker(kind, raw_value, options))
             None => rebuilt.write_string(redact_text(raw_value, options))
           }
         }
@@ -539,7 +555,7 @@ fn redact_url(value : String, options : RedactionOptions) -> String {
             at > authority_start &&
             !is_redaction_marker(credentials) {
             redacted_base = base[:authority_start].to_owned() +
-              marker(UrlCredential, credentials) +
+              marker(UrlCredential, credentials, options) +
               base[at:].to_owned()
           }
         }

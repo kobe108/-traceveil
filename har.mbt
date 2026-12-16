@@ -115,6 +115,7 @@ fn redact_sensitive_value(
   path : String,
   kind : FindingKind,
   state : ScanState,
+  options : RedactionOptions,
 ) -> Json {
   if value is Json::String(text) && is_redaction_marker(text) {
     return value
@@ -123,7 +124,7 @@ fn redact_sensitive_value(
     Json::String(value) => value
     _ => value.stringify()
   }
-  let replacement = marker(kind, original)
+  let replacement = marker(kind, original, options)
   add_finding(state, path, kind, replacement)
   Json::string(replacement)
 }
@@ -151,6 +152,7 @@ fn redact_header_array(
                 append_path(append_index(path, index), "value"),
                 kind,
                 state,
+                options,
               ),
             )
             result.push(Json::object(updated))
@@ -186,6 +188,7 @@ fn redact_name_value_array(
                 append_path(append_index(path, index), "value"),
                 Cookie,
                 state,
+                options,
               ),
             )
           }
@@ -201,6 +204,7 @@ fn redact_name_value_array(
                     append_path(append_index(path, index), "value"),
                     kind,
                     state,
+                    options,
                   ),
                 )
               }
@@ -340,7 +344,13 @@ fn redact_object(
       "serverIPAddress" if options.redact_server_ip =>
         result.set(
           key,
-          redact_sensitive_value(value, child_path, ServerIdentifier, state),
+          redact_sensitive_value(
+            value,
+            child_path,
+            ServerIdentifier,
+            state,
+            options,
+          ),
         )
       "text" if path.contains(".content") || path.contains(".postData") =>
         match value {
@@ -355,7 +365,7 @@ fn redact_object(
           Some(kind) =>
             result.set(
               key,
-              redact_sensitive_value(value, child_path, kind, state),
+              redact_sensitive_value(value, child_path, kind, state, options),
             )
           None =>
             result.set(key, redact_value(value, child_path, state, options))
@@ -421,6 +431,8 @@ fn render_report(
   entry_count : Int32,
   source_name : String,
   selection : TraceSelection,
+  marker_mode : MarkerMode,
+  fingerprint_length : Int32,
 ) -> String {
   let high = findings
     .iter()
@@ -442,6 +454,9 @@ fn render_report(
   )
   out.write_string("- HAR entries: \{entry_count}\n")
   out.write_string("- Findings: \{findings.length()}\n")
+  out.write_string(
+    "- Fingerprint: \{marker_mode} (\{fingerprint_length} hex characters)\n",
+  )
   out.write_string("- Severity: \{high} high, \{medium} medium, \{low} low\n")
   out.write_string(
     if findings.is_empty() {
@@ -517,6 +532,10 @@ pub fn sanitize_har(
     options.rules.sensitive_query_keys.length() +
     options.rules.sensitive_body_keys.length() +
     options.rules.allowed_keys.length()
+  let (marker_mode, fingerprint_length) = match options.marker_key {
+    Some(_) => (Hmac, 16)
+    None => (Standard, 8)
+  }
   {
     sanitized_json,
     sanitized_har: sanitized_json.stringify(indent=2),
@@ -525,6 +544,8 @@ pub fn sanitize_har(
       state.entry_count,
       source_name,
       selection,
+      marker_mode,
+      fingerprint_length,
     ),
     findings: state.findings,
     entry_count: state.entry_count,
@@ -536,6 +557,8 @@ pub fn sanitize_har(
     redact_emails: options.redact_emails,
     redact_ip_addresses: options.redact_ip_addresses,
     redact_server_ip: options.redact_server_ip,
+    marker_mode,
+    fingerprint_length,
     custom_rule_count,
   }
 }

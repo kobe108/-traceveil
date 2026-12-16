@@ -15,6 +15,14 @@ moon run cmd/main -- redact examples/sample.har \
   --report "$tmp_dir/sample.drop.report.md" \
   --receipt "$tmp_dir/sample.drop.receipt.json"
 
+smoke_key="traceveil-smoke-hmac-key-2026"
+TRACEVEIL_SMOKE_KEY="$smoke_key" \
+  moon run cmd/main -- redact examples/sample.har \
+  --key-env TRACEVEIL_SMOKE_KEY \
+  --out "$tmp_dir/sample.keyed.safe.har" \
+  --report "$tmp_dir/sample.keyed.report.md" \
+  --receipt "$tmp_dir/sample.keyed.receipt.json"
+
 moon run cmd/main -- redact examples/custom-rules.har \
   --config examples/traceveil.rules.json \
   --out "$tmp_dir/custom-rules.safe.har" \
@@ -82,6 +90,9 @@ do
     "$tmp_dir/sample.drop.safe.har" \
     "$tmp_dir/sample.drop.report.md" \
     "$tmp_dir/sample.drop.receipt.json" \
+    "$tmp_dir/sample.keyed.safe.har" \
+    "$tmp_dir/sample.keyed.report.md" \
+    "$tmp_dir/sample.keyed.receipt.json" \
     "$tmp_dir/sample.audit.sarif"
   then
     echo "Sensitive sample value remained after redaction: $forbidden" >&2
@@ -105,7 +116,7 @@ done
 for expected in \
   '"version": "2.1.0"' \
   '"name": "TraceVeil"' \
-  '"semanticVersion": "0.10.1"' \
+  '"semanticVersion": "0.11.0"' \
   '"traceveil/v1":'
 do
   if ! grep -F "$expected" "$tmp_dir/sample.audit.sarif" >/dev/null; then
@@ -125,6 +136,31 @@ if ! grep -F '"body_policy": "drop"' "$tmp_dir/sample.drop.receipt.json" >/dev/n
   ! grep -F '[REDACTED:body]' "$tmp_dir/sample.drop.safe.har" >/dev/null
 then
   echo "Drop body policy verification failed" >&2
+  exit 1
+fi
+if ! grep -F '"marker_mode": "hmac-sha256"' "$tmp_dir/sample.keyed.receipt.json" >/dev/null ||
+  ! grep -F '"fingerprint_length": 16' "$tmp_dir/sample.keyed.receipt.json" >/dev/null ||
+  ! grep -E '\[REDACTED:authorization:[0-9a-f]{16}\]' "$tmp_dir/sample.keyed.safe.har" >/dev/null
+then
+  echo "HMAC-keyed receipt or markers are invalid" >&2
+  exit 1
+fi
+for keyed_file in \
+  "$tmp_dir/sample.keyed.safe.har" \
+  "$tmp_dir/sample.keyed.report.md" \
+  "$tmp_dir/sample.keyed.receipt.json"
+do
+  if grep -F "$smoke_key" "$keyed_file" >/dev/null; then
+    echo "HMAC key leaked into output: $keyed_file" >&2
+    exit 1
+  fi
+done
+if TRACEVEIL_MISSING_KEY= \
+  moon run cmd/main -- redact examples/sample.har \
+  --key-env TRACEVEIL_MISSING_KEY \
+  --out "$tmp_dir/missing-key.safe.har" 2>/dev/null
+then
+  echo "Missing HMAC key was accepted" >&2
   exit 1
 fi
 

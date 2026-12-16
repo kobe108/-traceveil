@@ -23,6 +23,16 @@ pub extend Severity with Eq::{not_equal, equal}
 
 ///|
 #derive(Eq)
+pub(all) enum MarkerMode {
+  Standard
+  Hmac
+}
+
+///|
+pub extend MarkerMode with Eq::{not_equal, equal}
+
+///|
+#derive(Eq)
 pub(all) enum FindingKind {
   Authorization
   Cookie
@@ -79,6 +89,7 @@ pub struct RedactionOptions {
   redact_emails : Bool
   redact_ip_addresses : Bool
   redact_server_ip : Bool
+  marker_key : String?
   rules : RuleConfig
 }
 
@@ -88,9 +99,17 @@ pub fn RedactionOptions::new(
   redact_emails~ : Bool = true,
   redact_ip_addresses~ : Bool = true,
   redact_server_ip~ : Bool = true,
+  marker_key~ : String? = None,
   rules~ : RuleConfig = RuleConfig::empty(),
 ) -> RedactionOptions {
-  { body_policy, redact_emails, redact_ip_addresses, redact_server_ip, rules, }
+  {
+    body_policy,
+    redact_emails,
+    redact_ip_addresses,
+    redact_server_ip,
+    marker_key,
+    rules,
+  }
 }
 
 ///|
@@ -109,6 +128,18 @@ pub fn RedactionOptions::with_body_policy(
   body_policy : BodyPolicy,
 ) -> RedactionOptions {
   { ..self, body_policy, }
+}
+
+///|
+/// Use an explicit key to generate HMAC-SHA256 marker fingerprints.
+///
+/// The key is never included in output. Callers should load it from a secret
+/// source and supply at least 16 characters.
+pub fn RedactionOptions::with_marker_key(
+  self : RedactionOptions,
+  marker_key : String,
+) -> RedactionOptions {
+  { ..self, marker_key: Some(marker_key), }
 }
 
 ///|
@@ -158,6 +189,8 @@ pub struct RedactionResult {
   redact_emails : Bool
   redact_ip_addresses : Bool
   redact_server_ip : Bool
+  marker_mode : MarkerMode
+  fingerprint_length : Int32
   custom_rule_count : Int32
 }
 
@@ -212,6 +245,16 @@ pub fn RedactionResult::source_sha256(self : RedactionResult) -> String {
 }
 
 ///|
+pub fn RedactionResult::marker_mode(self : RedactionResult) -> MarkerMode {
+  self.marker_mode
+}
+
+///|
+pub fn RedactionResult::fingerprint_length(self : RedactionResult) -> Int32 {
+  self.fingerprint_length
+}
+
+///|
 pub fn RedactionResult::high_finding_count(self : RedactionResult) -> Int32 {
   self.findings.iter().filter(fn(finding) { finding.severity == High }).count()
 }
@@ -247,7 +290,7 @@ pub fn RedactionResult::audit_json(self : RedactionResult) -> String {
   }
   let tool = Map([])
   tool.set("name", Json::string("TraceVeil"))
-  tool.set("version", Json::string("0.10.1"))
+  tool.set("version", Json::string("0.11.0"))
   let summary = Map([])
   summary.set("entries", Json::number(self.entry_count.to_double()))
   summary.set("findings", Json::number(self.redaction_count.to_double()))
@@ -484,8 +527,8 @@ pub fn RedactionResult::sarif_json(self : RedactionResult) -> String {
   run_properties.set("clean", Json::boolean(self.is_clean()))
   let driver = Map([])
   driver.set("name", Json::string("TraceVeil"))
-  driver.set("version", Json::string("0.10.1"))
-  driver.set("semanticVersion", Json::string("0.10.1"))
+  driver.set("version", Json::string("0.11.0"))
+  driver.set("semanticVersion", Json::string("0.11.0"))
   driver.set(
     "informationUri",
     Json::string("https://github.com/kobe108/-traceveil"),
@@ -560,7 +603,7 @@ pub fn RedactionResult::receipt_json(
 ) -> String {
   let tool = Map([])
   tool.set("name", Json::string("TraceVeil"))
-  tool.set("version", Json::string("0.10.1"))
+  tool.set("version", Json::string("0.11.0"))
   let source = Map([])
   source.set("name", Json::string(self.source_name))
   source.set("sha256", Json::string(self.source_sha256))
@@ -574,6 +617,11 @@ pub fn RedactionResult::receipt_json(
   policy.set("redact_emails", Json::boolean(self.redact_emails))
   policy.set("redact_ip_addresses", Json::boolean(self.redact_ip_addresses))
   policy.set("redact_server_ip", Json::boolean(self.redact_server_ip))
+  policy.set("marker_mode", Json::string(self.marker_mode.to_string()))
+  policy.set(
+    "fingerprint_length",
+    Json::number(self.fingerprint_length.to_double()),
+  )
   policy.set("custom_rules", Json::number(self.custom_rule_count.to_double()))
   let summary = Map([])
   summary.set("findings", Json::number(self.redaction_count.to_double()))
@@ -635,6 +683,17 @@ pub impl Show for BodyPolicy with fn to_string(self : BodyPolicy) -> String {
 
 ///|
 pub extend BodyPolicy with Show::{to_string, output}
+
+///|
+pub impl Show for MarkerMode with fn to_string(self : MarkerMode) -> String {
+  match self {
+    Standard => "sha256-prefix"
+    Hmac => "hmac-sha256"
+  }
+}
+
+///|
+pub extend MarkerMode with Show::{to_string, output}
 
 ///|
 pub fn severity_rank(severity : Severity) -> Int32 {

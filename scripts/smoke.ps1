@@ -20,6 +20,24 @@ if ($LASTEXITCODE -ne 0) {
   throw "Drop body policy failed automatic post-redaction verification"
 }
 
+$keyedSafe = Join-Path $tmpDir "sample.keyed.safe.har"
+$keyedReport = Join-Path $tmpDir "sample.keyed.report.md"
+$keyedReceipt = Join-Path $tmpDir "sample.keyed.receipt.json"
+$smokeKey = "traceveil-smoke-hmac-key-2026"
+$env:TRACEVEIL_SMOKE_KEY = $smokeKey
+try {
+  moon run cmd/main -- redact examples/sample.har `
+    --key-env TRACEVEIL_SMOKE_KEY `
+    --out $keyedSafe `
+    --report $keyedReport `
+    --receipt $keyedReceipt
+} finally {
+  Remove-Item Env:TRACEVEIL_SMOKE_KEY -ErrorAction SilentlyContinue
+}
+if ($LASTEXITCODE -ne 0) {
+  throw "HMAC-keyed redaction failed"
+}
+
 moon run cmd/main -- redact examples/custom-rules.har `
   --config examples/traceveil.rules.json `
   --out (Join-Path $tmpDir "custom-rules.safe.har") `
@@ -111,6 +129,9 @@ $files = @(
   $dropSafe,
   $dropReport,
   $dropReceipt,
+  $keyedSafe,
+  $keyedReport,
+  $keyedReceipt,
   $auditSarif
 )
 
@@ -178,7 +199,7 @@ $sarif = Get-Content -Raw $auditSarif | ConvertFrom-Json
 if ($sarif.version -ne "2.1.0" -or
     $sarif.runs.Count -ne 1 -or
     $sarif.runs[0].tool.driver.name -ne "TraceVeil" -or
-    $sarif.runs[0].tool.driver.semanticVersion -ne "0.10.1" -or
+    $sarif.runs[0].tool.driver.semanticVersion -ne "0.11.0" -or
     $sarif.runs[0].tool.driver.rules.Count -ne 10 -or
     $sarif.runs[0].results.Count -ne 12 -or
     $sarif.runs[0].properties.clean -ne $false) {
@@ -232,6 +253,32 @@ if ($dropReceiptData.verified -ne $true -or
     $dropReceiptData.policy.body_policy -ne "drop" -or
     -not (Get-Content -Raw $dropSafe).Contains("[REDACTED:body]")) {
   throw "Drop-policy receipt or sanitized body is invalid"
+}
+
+$keyedReceiptData = Get-Content -Raw $keyedReceipt | ConvertFrom-Json
+if ($keyedReceiptData.verified -ne $true -or
+    $keyedReceiptData.policy.marker_mode -ne "hmac-sha256" -or
+    $keyedReceiptData.policy.fingerprint_length -ne 16 -or
+    -not ((Get-Content -Raw $keyedSafe) -match '\[REDACTED:authorization:[0-9a-f]{16}\]')) {
+  throw "HMAC-keyed receipt or markers are invalid"
+}
+foreach ($keyedFile in @($keyedSafe, $keyedReport, $keyedReceipt)) {
+  if ((Get-Content -Raw $keyedFile).Contains($smokeKey)) {
+    throw "HMAC key leaked into output: $keyedFile"
+  }
+}
+
+$missingKeySafe = Join-Path $tmpDir "missing-key.safe.har"
+Remove-Item Env:TRACEVEIL_MISSING_KEY -ErrorAction SilentlyContinue
+$previousErrorAction = $ErrorActionPreference
+$ErrorActionPreference = "Continue"
+moon run cmd/main -- redact examples/sample.har `
+  --key-env TRACEVEIL_MISSING_KEY `
+  --out $missingKeySafe 2>$null | Out-Null
+$missingKeyCode = $LASTEXITCODE
+$ErrorActionPreference = $previousErrorAction
+if ($missingKeyCode -eq 0 -or (Test-Path -LiteralPath $missingKeySafe)) {
+  throw "Missing HMAC key was accepted"
 }
 
 $comparison = Get-Content -Raw $comparisonJson | ConvertFrom-Json

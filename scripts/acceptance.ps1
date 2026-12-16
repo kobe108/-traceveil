@@ -16,14 +16,14 @@ try {
   Invoke-Moon build --release
 
   $version = (& moon run cmd/main -- --version | Out-String).Trim()
-  if ($LASTEXITCODE -ne 0 -or $version -ne "TraceVeil 0.10.1") {
+  if ($LASTEXITCODE -ne 0 -or $version -ne "TraceVeil 0.11.0") {
     throw "Unexpected CLI version: $version"
   }
 
   & (Join-Path $PSScriptRoot "smoke.ps1")
 
   Invoke-Moon package
-  $package = Join-Path $root "_build/publish/kobe108-traceveil-0.10.1.zip"
+  $package = Join-Path $root "_build/publish/kobe108-traceveil-0.11.0.zip"
   if (-not (Test-Path -LiteralPath $package)) {
     throw "Packaged module is missing: $package"
   }
@@ -49,7 +49,7 @@ try {
     $archive.Dispose()
   }
 
-  Write-Host "TraceVeil 0.10.1 acceptance passed."
+  Write-Host "TraceVeil 0.11.0 acceptance passed."
 } finally {
   Pop-Location
 }

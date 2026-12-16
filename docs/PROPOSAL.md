@@ -90,6 +90,13 @@ TraceVeil does not attempt to replace those packages. Its contribution is the en
 - Map categories and severities to stable rules without exposing original values.
 - Add deterministic partial fingerprints for CI deduplication.
 
+### Keyed HMAC fingerprints
+
+- Read a 16+ character HMAC key from a named environment variable.
+- Derive deterministic 16-hex-character markers without writing the key to any artifact.
+- Keep verification idempotent without requiring the key.
+- Record marker mode and fingerprint length in reports and receipts.
+
 ### Submission acceptance gate
 
 - Make `drop` body redaction idempotent and verify cleanly after redaction.
@@ -114,7 +121,6 @@ TraceVeil does not attempt to replace those packages. Its contribution is the en
 
 - Add HAR bundle selection by page or entry ID.
 - Add redaction verification against a preflight rule set.
-- Add optional HMAC-based pseudonymization with user-provided keys.
 - Package standalone release binaries.
 
 ## Acceptance criteria for the December version
