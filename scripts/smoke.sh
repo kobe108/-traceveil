@@ -15,6 +15,9 @@ moon run cmd/main -- redact examples/sample.har \
   --report "$tmp_dir/sample.drop.report.md" \
   --receipt "$tmp_dir/sample.drop.receipt.json"
 
+demo_dir="$tmp_dir/demo"
+moon run cmd/main -- demo --out-dir "$demo_dir"
+
 smoke_key="traceveil-smoke-hmac-key-2026"
 TRACEVEIL_SMOKE_KEY="$smoke_key" \
   moon run cmd/main -- redact examples/sample.har \
@@ -93,7 +96,11 @@ do
     "$tmp_dir/sample.keyed.safe.har" \
     "$tmp_dir/sample.keyed.report.md" \
     "$tmp_dir/sample.keyed.receipt.json" \
-    "$tmp_dir/sample.audit.sarif"
+    "$tmp_dir/sample.audit.sarif" \
+    "$demo_dir/sample.safe.har" \
+    "$demo_dir/sample.report.md" \
+    "$demo_dir/sample.receipt.json" \
+    "$demo_dir/sample.audit.sarif"
   then
     echo "Sensitive sample value remained after redaction: $forbidden" >&2
     exit 1
@@ -116,7 +123,7 @@ done
 for expected in \
   '"version": "2.1.0"' \
   '"name": "TraceVeil"' \
-  '"semanticVersion": "0.11.0"' \
+  '"semanticVersion": "0.12.0"' \
   '"traceveil/v1":'
 do
   if ! grep -F "$expected" "$tmp_dir/sample.audit.sarif" >/dev/null; then
@@ -163,6 +170,34 @@ then
   echo "Missing HMAC key was accepted" >&2
   exit 1
 fi
+
+for expected in \
+  '"version": "0.12.0"' \
+  '"artifacts": 8' \
+  '"findings": 12' \
+  '"verified": true' \
+  '"comparison_changes": 4'
+do
+  if ! grep -F "$expected" "$demo_dir/demo.manifest.json" >/dev/null; then
+    echo "Demo manifest is invalid: $expected" >&2
+    exit 1
+  fi
+done
+for required in \
+  sample.safe.har \
+  sample.report.md \
+  sample.receipt.json \
+  sample.audit.json \
+  sample.audit.sarif \
+  sample.verification.sarif \
+  compare.report.json \
+  compare.report.html
+do
+  if [ ! -f "$demo_dir/$required" ]; then
+    echo "Demo artifact is missing: $required" >&2
+    exit 1
+  fi
+done
 
 for forbidden in \
   custom-header-secret \

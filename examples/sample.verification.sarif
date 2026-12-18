@@ -1,0 +1,172 @@
+{
+  "$schema": "https://json.schemastore.org/sarif-2.1.0.json",
+  "version": "2.1.0",
+  "runs": [
+    {
+      "tool": {
+        "driver": {
+          "name": "TraceVeil",
+          "version": "0.12.0",
+          "semanticVersion": "0.12.0",
+          "informationUri": "https://github.com/kobe108/-traceveil",
+          "rules": [
+            {
+              "id": "traceveil/authorization",
+              "name": "Authorization credential",
+              "shortDescription": {
+                "text": "Authorization credential"
+              },
+              "help": {
+                "text": "Remove authorization grants before sharing the trace and rotate exposed credentials."
+              },
+              "helpUri": "https://github.com/kobe108/-traceveil#what-it-detects",
+              "defaultConfiguration": {
+                "level": "error"
+              }
+            },
+            {
+              "id": "traceveil/cookie",
+              "name": "Session cookie",
+              "shortDescription": {
+                "text": "Session cookie"
+              },
+              "help": {
+                "text": "Redact Cookie and Set-Cookie values, then rotate exposed session identifiers."
+              },
+              "helpUri": "https://github.com/kobe108/-traceveil#what-it-detects",
+              "defaultConfiguration": {
+                "level": "error"
+              }
+            },
+            {
+              "id": "traceveil/api-key",
+              "name": "API key",
+              "shortDescription": {
+                "text": "API key"
+              },
+              "help": {
+                "text": "Revoke exposed API keys and replace them with a stable redaction marker."
+              },
+              "helpUri": "https://github.com/kobe108/-traceveil#what-it-detects",
+              "defaultConfiguration": {
+                "level": "error"
+              }
+            },
+            {
+              "id": "traceveil/query-secret",
+              "name": "Query credential",
+              "shortDescription": {
+                "text": "Query credential"
+              },
+              "help": {
+                "text": "Move credentials and system identifiers out of URLs and rotate exposed query secrets."
+              },
+              "helpUri": "https://github.com/kobe108/-traceveil#what-it-detects",
+              "defaultConfiguration": {
+                "level": "error"
+              }
+            },
+            {
+              "id": "traceveil/email",
+              "name": "Email address",
+              "shortDescription": {
+                "text": "Email address"
+              },
+              "help": {
+                "text": "Treat email addresses as personal data and redact them unless disclosure is explicitly approved."
+              },
+              "helpUri": "https://github.com/kobe108/-traceveil#what-it-detects",
+              "defaultConfiguration": {
+                "level": "warning"
+              }
+            },
+            {
+              "id": "traceveil/ip-address",
+              "name": "Client IP address",
+              "shortDescription": {
+                "text": "Client IP address"
+              },
+              "help": {
+                "text": "Review whether client IP addresses are necessary for the diagnostic scenario."
+              },
+              "helpUri": "https://github.com/kobe108/-traceveil#what-it-detects",
+              "defaultConfiguration": {
+                "level": "warning"
+              }
+            },
+            {
+              "id": "traceveil/body-secret",
+              "name": "Body credential",
+              "shortDescription": {
+                "text": "Body credential"
+              },
+              "help": {
+                "text": "Redact passwords, tokens, one-time codes, and credentials in request or response bodies."
+              },
+              "helpUri": "https://github.com/kobe108/-traceveil#what-it-detects",
+              "defaultConfiguration": {
+                "level": "error"
+              }
+            },
+            {
+              "id": "traceveil/url-credential",
+              "name": "URL user-info credential",
+              "shortDescription": {
+                "text": "URL user-info credential"
+              },
+              "help": {
+                "text": "Remove user-info credentials embedded in URLs and rotate the affected accounts."
+              },
+              "helpUri": "https://github.com/kobe108/-traceveil#what-it-detects",
+              "defaultConfiguration": {
+                "level": "error"
+              }
+            },
+            {
+              "id": "traceveil/server-identifier",
+              "name": "Server identifier",
+              "shortDescription": {
+                "text": "Server identifier"
+              },
+              "help": {
+                "text": "Redact infrastructure identifiers unless they are required for diagnosis."
+              },
+              "helpUri": "https://github.com/kobe108/-traceveil#what-it-detects",
+              "defaultConfiguration": {
+                "level": "note"
+              }
+            },
+            {
+              "id": "traceveil/custom-rule",
+              "name": "Organization-specific credential",
+              "shortDescription": {
+                "text": "Organization-specific credential"
+              },
+              "help": {
+                "text": "Review the organization-specific rule match and rotate any exposed credential."
+              },
+              "helpUri": "https://github.com/kobe108/-traceveil#what-it-detects",
+              "defaultConfiguration": {
+                "level": "error"
+              }
+            }
+          ]
+        }
+      },
+      "invocations": [
+        {
+          "executionSuccessful": true
+        }
+      ],
+      "results": [],
+      "columnKind": "unicodeCodePoints",
+      "properties": {
+        "source": "sample.safe.har",
+        "selection": "all",
+        "entries": 1,
+        "findings": 0,
+        "clean": true
+      }
+    }
+  ]
+}

@@ -56,6 +56,23 @@ moon update
 moon build --release
 ```
 
+Generate the complete reproducible demonstration with one command:
+
+```bash
+moon run cmd/main -- demo --out-dir demo-output
+```
+
+The demo writes:
+
+- `sample.safe.har` and its Markdown privacy report;
+- a verified SHA-256 redaction receipt;
+- JSON and SARIF 2.1.0 audit reports;
+- a clean SARIF verification report;
+- JSON and bounded HTML trace-comparison reports;
+- `demo.manifest.json`, which records input digests, output digests, marker mode, and verification summary.
+
+The manifest contains no timestamps or machine-specific absolute paths, so repeated runs on the same commit produce identical artifacts. See the checked-in [demo manifest](examples/demo.manifest.json) and [verification SARIF](examples/sample.verification.sarif).
+
 Audit a trace:
 
 ```bash
@@ -252,7 +269,7 @@ The schema includes:
   "schema_version": 1,
   "tool": {
     "name": "TraceVeil",
-    "version": "0.11.0"
+    "version": "0.12.0"
   },
   "source": "trace.har",
   "selection": "all",
@@ -429,10 +446,11 @@ The current implementation includes:
 - baseline/candidate HAR regression comparison
 - deterministic redaction receipts with SHA-256 digests
 - optional HMAC-SHA256 keyed fingerprints with key-free receipts and reports
+- a deterministic one-command demo with digest-verified artifacts
 - automated tests covering the main redaction paths
 - a checked-in end-to-end HAR example and report
 
-The `0.11.0` release adds optional HMAC-SHA256 keyed fingerprints for low-entropy credential values while keeping keys out of every artifact. The next steps are tracked in [docs/PROPOSAL.md](docs/PROPOSAL.md).
+The `0.12.0` release adds a reproducible end-to-end demo command and deterministic manifest for final review. The next steps are tracked in [docs/PROPOSAL.md](docs/PROPOSAL.md).
 
 ## Development
 

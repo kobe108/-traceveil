@@ -10,7 +10,7 @@ moon test
 moon build --release
 
 version=$(moon run cmd/main -- --version)
-if [ "$version" != "TraceVeil 0.11.0" ]; then
+if [ "$version" != "TraceVeil 0.12.0" ]; then
   echo "Unexpected CLI version: $version" >&2
   exit 1
 fi
@@ -18,7 +18,7 @@ fi
 sh scripts/smoke.sh
 moon package
 
-package="_build/publish/kobe108-traceveil-0.11.0.zip"
+package="_build/publish/kobe108-traceveil-0.12.0.zip"
 if [ ! -f "$package" ]; then
   echo "Packaged module is missing: $package" >&2
   exit 1
@@ -30,7 +30,9 @@ for required in \
   cmd/main/main.mbt \
   types.mbt \
   har.mbt \
-  examples/sample.audit.sarif
+  examples/sample.audit.sarif \
+  examples/sample.verification.sarif \
+  examples/demo.manifest.json
 do
   if ! printf '%s\n' "$entries" |
     grep -E "(^|/)$required$" >/dev/null
@@ -40,4 +42,4 @@ do
   fi
 done
 
-echo "TraceVeil 0.11.0 acceptance passed."
+echo "TraceVeil 0.12.0 acceptance passed."

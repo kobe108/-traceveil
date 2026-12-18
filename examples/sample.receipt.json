@@ -2,7 +2,7 @@
   "schema_version": 1,
   "tool": {
     "name": "TraceVeil",
-    "version": "0.11.0"
+    "version": "0.12.0"
   },
   "source": {
     "name": "examples/sample.har",
@@ -10,7 +10,7 @@
     "entries": 1
   },
   "output": {
-    "name": "examples/sample.safe.har",
+    "name": "sample.safe.har",
     "sha256": "4265dc93d31a1dae94e10509282aa015b8bad7adaebeafc914668eff453dcd30",
     "entries": 1
   },

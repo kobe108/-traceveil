@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.12.0 - 2026-12-19
+
+- Added the built-in `demo --out-dir <dir>` command.
+- Added deterministic generation of HAR, Markdown, JSON, SARIF, and HTML demo artifacts.
+- Added `demo.manifest.json` with input digests, output digests, and verification summary.
+- Added checked-in verification SARIF and demo manifest examples.
+- Extended CLI smoke tests and acceptance gates to validate every demo digest.
+
 ## 0.11.0 - 2026-12-17
 
 - Added optional HMAC-SHA256 marker fingerprints through `--key-env`.

@@ -104,6 +104,13 @@ TraceVeil does not attempt to replace those packages. Its contribution is the en
 - Package the module and validate its required delivery files in one command.
 - Run the same acceptance script in CI.
 
+### Reproducible demo
+
+- Generate HAR, Markdown, JSON, SARIF, and HTML outputs with one built-in command.
+- Record input/output digests and verification status in a deterministic manifest.
+- Avoid timestamps and machine-specific paths so reviewers can reproduce every digest.
+- Validate all generated files and hashes in both PowerShell and Unix smoke scripts.
+
 ### HAR regression comparison
 
 - Compare sanitized traces by method, host, and path.
@@ -127,6 +134,7 @@ TraceVeil does not attempt to replace those packages. Its contribution is the en
 
 - `moon check -d` passes with no warnings.
 - `moon test` passes.
+- `traceveil demo --out-dir <dir>` reproduces every artifact and manifest digest.
 - A sample HAR containing at least eight categories of sensitive data can be sanitized end to end.
 - The sanitized sample contains none of the original synthetic secrets.
 - The report never repeats the original secret value.

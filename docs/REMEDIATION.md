@@ -56,4 +56,4 @@ powershell -NoProfile -ExecutionPolicy Bypass -File scripts\acceptance.ps1
 | 交付包是否包含实现 | `scripts/acceptance.*` 对 `moon package` 产物进行内容检查 |
 | 报名版本是否与申报一致 | 版本 `0.10.1`、Git `v0.10.1` 标签和绿色 Actions 验收记录 |
 
-`v0.10.1` 已完成驳回整改；后续 `v0.11.0` 继续保留全部 SARIF 能力并新增 HMAC-SHA256 指纹。重新申报时请填写主分支或最新标签 `v0.11.0`，不要引用缺少 SARIF 的 `0.9.0`。
+`v0.10.1` 已完成驳回整改；后续版本持续保留全部 SARIF 能力，并新增 HMAC-SHA256 指纹与可复现 demo。重新申报时请填写主分支或最新标签，不要引用缺少 SARIF 的 `0.9.0`。

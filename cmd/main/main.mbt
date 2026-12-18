@@ -17,6 +17,7 @@ fn help_text() -> String {
   "  traceveil compare <baseline.har> <candidate.har>\n" +
   "                          [--format text|json|html]\n" +
   "                          [--max-changes <0-250>] [--report <path>] [--strict]\n" +
+  "  traceveil demo --out-dir <dir>\n" +
   "  traceveil --help\n" +
   "  traceveil --version\n\n" +
   "Body policies:\n" +
@@ -25,6 +26,8 @@ fn help_text() -> String {
   "  keep    Keep body text, but still sanitize explicit credential fields\n\n" +
   "Keyed fingerprints:\n" +
   "  --key-env NAME  Read an HMAC-SHA256 key (16+ characters) from an environment variable\n\n" +
+  "Demo:\n" +
+  "  demo    Write a deterministic end-to-end privacy workflow showcase\n\n" +
   "Exit behavior:\n" +
   "  audit --strict exits with an error when findings are present.\n"
 }
@@ -371,6 +374,243 @@ fn write_text(path : String, content : String, label : String) -> Unit {
 }
 
 ///|
+fn sha256_text(value : String) -> String {
+  @crypto.bytes_to_hex_string(@crypto.sha256(@utf8.encode(value)))
+}
+
+///|
+fn join_output_path(directory : String, name : String) -> String {
+  if directory.has_suffix("/") || directory.has_suffix("\\") {
+    directory + name
+  } else {
+    directory + "/" + name
+  }
+}
+
+///|
+fn demo_artifact_record(name : String, role : String, content : String) -> Json {
+  let record = Map([])
+  record.set("name", Json::string(name))
+  record.set("role", Json::string(role))
+  record.set("sha256", Json::string(sha256_text(content)))
+  Json::object(record)
+}
+
+///|
+fn demo_input_record(name : String, content : String) -> Json {
+  let record = Map([])
+  record.set("name", Json::string(name))
+  record.set("sha256", Json::string(sha256_text(content)))
+  Json::object(record)
+}
+
+///|
+fn demo_manifest_json(
+  sample_source : String,
+  baseline_source : String,
+  candidate_source : String,
+  result : @traceveil.RedactionResult,
+  comparison_entries : Int32,
+  comparison_changes : Int32,
+  artifacts : Array[Json],
+) -> String {
+  let inputs = [
+    demo_input_record("examples/sample.har", sample_source),
+    demo_input_record("examples/compare-baseline.har", baseline_source),
+    demo_input_record("examples/compare-candidate.har", candidate_source),
+  ]
+  let tool = Map([])
+  tool.set("name", Json::string("TraceVeil"))
+  tool.set("version", Json::string("0.12.0"))
+  let summary = Map([])
+  summary.set("entries", Json::number(result.entry_count().to_double()))
+  summary.set("findings", Json::number(result.redaction_count().to_double()))
+  summary.set("verified", Json::boolean(true))
+  summary.set("marker_mode", Json::string(result.marker_mode().to_string()))
+  summary.set(
+    "comparison_entries",
+    Json::number(comparison_entries.to_double()),
+  )
+  summary.set(
+    "comparison_changes",
+    Json::number(comparison_changes.to_double()),
+  )
+  summary.set("artifacts", Json::number(artifacts.length().to_double()))
+  let root = Map([])
+  root.set("schema_version", Json::number(1.0))
+  root.set("tool", Json::object(tool))
+  root.set("inputs", Json::array(inputs))
+  root.set("summary", Json::object(summary))
+  root.set("artifacts", Json::array(artifacts))
+  Json::object(root).stringify(indent=2)
+}
+
+///|
+fn parse_demo_out_dir(args : Array[String]) -> String raise {
+  let mut output_dir : String? = None
+  let mut index = 1
+  while index < args.length() {
+    match args[index] {
+      "--out-dir" | "-o" => {
+        if index + 1 >= args.length() {
+          fail("Missing directory after \{args[index]}")
+        }
+        if args[index + 1].is_empty() {
+          fail("--out-dir requires a non-empty directory")
+        }
+        output_dir = Some(args[index + 1])
+        index += 2
+      }
+      unknown => fail("Unknown demo option: \{unknown}\n\n\{help_text()}")
+    }
+  }
+  match output_dir {
+    Some(path) => path
+    None => fail("demo requires --out-dir <dir>")
+  }
+}
+
+///|
+fn ensure_output_directory(path : String) -> Unit {
+  if @fs.path_exists(path) {
+    let is_directory = @fs.is_dir(path) catch {
+      _ => abort("Unable to inspect demo output directory: \{path}")
+    }
+    if !is_directory {
+      abort("Demo output path is not a directory: \{path}")
+    }
+  } else {
+    @fs.create_dir(path) catch {
+      _ => abort("Unable to create demo output directory: \{path}")
+    }
+  }
+}
+
+///|
+fn process_demo(output_dir : String) -> Unit {
+  let sample_source = read_text("examples/sample.har", "demo sample HAR")
+  let baseline_source = read_text(
+    "examples/compare-baseline.har", "demo baseline HAR",
+  )
+  let candidate_source = read_text(
+    "examples/compare-candidate.har", "demo candidate HAR",
+  )
+  let result = @traceveil.sanitize_har(
+    sample_source,
+    source_name="examples/sample.har",
+  ) catch {
+    Failure(message) => abort(message)
+    _ => abort("Unable to sanitize the demo HAR")
+  }
+  let verification = @traceveil.verify_har(
+    result.sanitized_har(),
+    source_name="sample.safe.har",
+  ) catch {
+    Failure(message) => abort(message)
+    _ => abort("Unable to verify the demo HAR")
+  }
+  if !verification.is_clean() {
+    abort("Demo verification found residual sensitive values")
+  }
+  let comparison = @traceveil.compare_har(
+    baseline_source,
+    candidate_source,
+    baseline_name="examples/compare-baseline.har",
+    candidate_name="examples/compare-candidate.har",
+  ) catch {
+    Failure(message) => abort(message)
+    _ => abort("Unable to compare demo HAR files")
+  }
+  let safe_har = result.sanitized_har()
+  let report = result.report()
+  let receipt = result.receipt_json(
+    output_name="sample.safe.har",
+    verified=true,
+  )
+  let audit_json = result.audit_json()
+  let audit_sarif = result.sarif_json()
+  let verification_sarif = verification.sarif_json()
+  let comparison_json = comparison.json()
+  let comparison_html = comparison.html(max_changes=4)
+  let artifacts = [
+    demo_artifact_record("sample.safe.har", "sanitized-har", safe_har),
+    demo_artifact_record("sample.report.md", "privacy-report", report),
+    demo_artifact_record("sample.receipt.json", "receipt", receipt),
+    demo_artifact_record("sample.audit.json", "audit-json", audit_json),
+    demo_artifact_record("sample.audit.sarif", "audit-sarif", audit_sarif),
+    demo_artifact_record(
+      "sample.verification.sarif", "verification-sarif", verification_sarif,
+    ),
+    demo_artifact_record(
+      "compare.report.json", "comparison-json", comparison_json,
+    ),
+    demo_artifact_record(
+      "compare.report.html", "comparison-html", comparison_html,
+    ),
+  ]
+  let manifest = demo_manifest_json(
+    sample_source,
+    baseline_source,
+    candidate_source,
+    result,
+    comparison.baseline_entries(),
+    comparison.change_count(),
+    artifacts,
+  )
+  ensure_output_directory(output_dir)
+  write_text(
+    join_output_path(output_dir, "sample.safe.har"),
+    safe_har,
+    "demo sanitized HAR",
+  )
+  write_text(
+    join_output_path(output_dir, "sample.report.md"),
+    report,
+    "demo report",
+  )
+  write_text(
+    join_output_path(output_dir, "sample.receipt.json"),
+    receipt,
+    "demo receipt",
+  )
+  write_text(
+    join_output_path(output_dir, "sample.audit.json"),
+    audit_json,
+    "demo audit JSON",
+  )
+  write_text(
+    join_output_path(output_dir, "sample.audit.sarif"),
+    audit_sarif,
+    "demo audit SARIF",
+  )
+  write_text(
+    join_output_path(output_dir, "sample.verification.sarif"),
+    verification_sarif,
+    "demo verification SARIF",
+  )
+  write_text(
+    join_output_path(output_dir, "compare.report.json"),
+    comparison_json,
+    "demo comparison JSON",
+  )
+  write_text(
+    join_output_path(output_dir, "compare.report.html"),
+    comparison_html,
+    "demo comparison HTML",
+  )
+  write_text(
+    join_output_path(output_dir, "demo.manifest.json"),
+    manifest,
+    "demo manifest",
+  )
+  println("TraceVeil demo written to \{output_dir}")
+  println(
+    "Verified \{result.entry_count()} entry with \{result.redaction_count()} findings; comparison changes: \{comparison.change_count()}.",
+  )
+  println("Manifest: \{join_output_path(output_dir, "demo.manifest.json")}")
+}
+
+///|
 fn process_compare(cli : Cli) -> Unit {
   let candidate_path = match cli.comparison_input {
     Some(path) => path
@@ -635,10 +875,18 @@ fn main {
     return
   }
   if all_args.length() == 2 && all_args[1] == "--version" {
-    println("TraceVeil 0.11.0")
+    println("TraceVeil 0.12.0")
     return
   }
   let args = if all_args.length() > 0 { all_args[1:].to_owned() } else { [] }
+  if args.length() > 0 && args[0] == "demo" {
+    let output_dir = parse_demo_out_dir(args) catch {
+      Failure(message) => abort(message)
+      _ => abort(help_text())
+    }
+    process_demo(output_dir)
+    return
+  }
   let cli = parse_cli(args) catch {
     Failure(message) => abort(message)
     _ => abort(help_text())

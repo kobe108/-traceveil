@@ -4,13 +4,13 @@
 | --- | --- |
 | 参赛者 | kobe108 |
 | 开源仓库 | https://github.com/kobe108/-traceveil （公开，Apache-2.0，CI 绿） |
-| 交付版本 | GitHub main / tag `v0.11.0`；`moon package` 生成可校验的 `kobe108-traceveil-0.11.0.zip` |
+| 交付版本 | GitHub main / tag `v0.12.0`；`moon package` 生成可校验的 `kobe108-traceveil-0.12.0.zip` |
 | 语言与依赖 | MoonBit；核心库使用官方 `moonbitlang/x` 的 crypto 与 fs；无远程服务依赖 |
-| 规模 | Native 28 项测试通过；10 个脱敏类别、SHA-256/HMAC 双指纹模式、回执与 SARIF |
+| 规模 | Native 28 项测试与端到端演示通过；10 个脱敏类别、双指纹模式、回执与 SARIF |
 
 ## 一、目标与场景
 
-**目标**：把浏览器 HAR 网络轨迹从“含 Token、Cookie、密码和个人数据的原始文件”转换为可审计、可验证、仍可排障的分享材料。
+**目标**：把浏览器 HAR 网络轨迹从“含 Token、Cookie、密码和个人数据的原始文件”转换为可审计、可验证、可一键复现的分享材料。
 
 **场景**：前端与后端联调、缺陷复现、支持工单、PR/Issue 证据、CI 隐私门禁，以及向 AI 辅助工具提供最小必要上下文；不绑定具体业务或网络产品。
 
@@ -20,7 +20,7 @@
 
 **不是匿名化承诺。** 默认 SHA-256 与可选 HMAC-SHA256 都只提供确定性标记；HMAC 降低低熵值离线猜测风险，但仍会暴露同值关联，不宣称形式化匿名。
 
-**是完整的发布前工作流。** 覆盖审计、数据最小化、默认/密钥化脱敏、`drop` 幂等复检、SHA-256 回执、轨迹回归和 SARIF 审查，不是只删除几个测试关键词。
+**是完整的发布前工作流。** 覆盖审计、数据最小化、默认/密钥化脱敏、`drop` 幂等复检、SHA-256 回执、轨迹回归、SARIF 审查和一键复现演示。
 
 **覆盖可机器验证。** 敏感值与 HMAC 密钥不会进入任何产物；回执记录摘要、指纹模式与长度；SARIF 使用标准 schema、稳定规则 ID 与 `traceveil/v1` 指纹。
 
@@ -47,7 +47,7 @@ HAR JSON -> semantic traversal -> selection -> rule classification
 
 | 能力 | 交付物 | 状态 |
 | --- | --- | --- |
-| 隐私审计与语义定位 | `har.mbt`、`scanner.mbt`、JSON/HTML 报告 | 已完成 |
+| 隐私审计与可复现演示 | `har.mbt`、`scanner.mbt`、`demo --out-dir`、JSON/HTML/SARIF | 已完成 |
 | 稳定脱敏与策略 | CLI、库 API、Body 策略、自定义规则、allowlist、可选 HMAC-SHA256 | 已完成 |
 | 安全验证 | `verify` 文本/JSON/SARIF 输出与非零失败门禁 | 已完成 |
 | 可验证回执 | `redact --receipt`、输入/输出 SHA-256、策略与发现统计 | 已完成 |
@@ -61,10 +61,10 @@ HAR JSON -> semantic traversal -> selection -> rule classification
 | `moon fmt --check` + `moon check -d` | 格式一致且零警告 |
 | `moon test` | 28/28 通过：文本、URL、HAR、策略、`drop` 幂等、HMAC 向量、规则、回执、HTML、比较与 SARIF |
 | `moon build --release` | Native Release CLI 构建成功 |
-| `scripts/acceptance.ps1` / `sh scripts/acceptance.sh` | 一键贯通格式、零警告、28 项测试、构建、SARIF、`drop`、HMAC 密钥零泄漏与打包 |
+| `scripts/acceptance.ps1` / `sh scripts/acceptance.sh` | 一键贯通格式、28 项测试、构建、SARIF、`drop`、HMAC 零泄漏、demo 清单摘要与打包 |
 | `audit examples/sample.har --format sarif` | 1 个 run、10 条规则、12 条结果，规则引用与结果位置完整 |
 | `verify sample.safe.har --format sarif` | `results` 为空且 `clean: true`，安全轨迹通过门禁 |
-| `moon package` | 生成 `kobe108-traceveil-0.11.0.zip`，包内 CLI、核心文件与 SARIF 示例检查通过 |
+| `moon package` | 生成 `kobe108-traceveil-0.12.0.zip`，包内 CLI、核心文件、demo 清单与示例检查通过 |
 | 确定性与安全 | 同输入同密钥标记稳定、换密钥不可关联；密钥不进入 HAR、报告、回执或 SARIF |
 
-**材料**：[项目说明](https://github.com/kobe108/-traceveil/blob/main/README.md)、[整改说明](https://github.com/kobe108/-traceveil/blob/main/docs/REMEDIATION.md)、[工程方案](https://github.com/kobe108/-traceveil/blob/main/docs/PROPOSAL.md)、[脱敏回执](https://github.com/kobe108/-traceveil/blob/main/examples/sample.receipt.json)、[SARIF 示例](https://github.com/kobe108/-traceveil/blob/main/examples/sample.audit.sarif) 与 CI 记录。
+**材料**：[项目说明](https://github.com/kobe108/-traceveil/blob/main/README.md)、[整改说明](https://github.com/kobe108/-traceveil/blob/main/docs/REMEDIATION.md)、[工程方案](https://github.com/kobe108/-traceveil/blob/main/docs/PROPOSAL.md)、[脱敏回执](https://github.com/kobe108/-traceveil/blob/main/examples/sample.receipt.json)、[demo 清单](https://github.com/kobe108/-traceveil/blob/main/examples/demo.manifest.json)、[SARIF 示例](https://github.com/kobe108/-traceveil/blob/main/examples/sample.audit.sarif) 与 CI 记录。

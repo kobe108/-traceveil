@@ -110,6 +110,12 @@ moon run cmd/main -- redact examples/multi-page.har `
   --out $pageSafe `
   --report $pageReport
 
+$demoDir = Join-Path $tmpDir "demo"
+moon run cmd/main -- demo --out-dir $demoDir
+if ($LASTEXITCODE -ne 0) {
+  throw "Reproducible demo failed"
+}
+
 $forbidden = @(
   "tok_live_demo_123",
   "cookie-session-demo",
@@ -132,7 +138,11 @@ $files = @(
   $keyedSafe,
   $keyedReport,
   $keyedReceipt,
-  $auditSarif
+  $auditSarif,
+  (Join-Path $demoDir "sample.safe.har"),
+  (Join-Path $demoDir "sample.report.md"),
+  (Join-Path $demoDir "sample.receipt.json"),
+  (Join-Path $demoDir "sample.audit.sarif")
 )
 
 foreach ($value in $forbidden) {
@@ -199,7 +209,7 @@ $sarif = Get-Content -Raw $auditSarif | ConvertFrom-Json
 if ($sarif.version -ne "2.1.0" -or
     $sarif.runs.Count -ne 1 -or
     $sarif.runs[0].tool.driver.name -ne "TraceVeil" -or
-    $sarif.runs[0].tool.driver.semanticVersion -ne "0.11.0" -or
+    $sarif.runs[0].tool.driver.semanticVersion -ne "0.12.0" -or
     $sarif.runs[0].tool.driver.rules.Count -ne 10 -or
     $sarif.runs[0].results.Count -ne 12 -or
     $sarif.runs[0].properties.clean -ne $false) {
@@ -265,6 +275,28 @@ if ($keyedReceiptData.verified -ne $true -or
 foreach ($keyedFile in @($keyedSafe, $keyedReport, $keyedReceipt)) {
   if ((Get-Content -Raw $keyedFile).Contains($smokeKey)) {
     throw "HMAC key leaked into output: $keyedFile"
+  }
+}
+
+$demoManifestPath = Join-Path $demoDir "demo.manifest.json"
+$demoManifest = Get-Content -Raw $demoManifestPath | ConvertFrom-Json
+if ($demoManifest.schema_version -ne 1 -or
+    $demoManifest.tool.version -ne "0.12.0" -or
+    $demoManifest.inputs.Count -ne 3 -or
+    $demoManifest.summary.artifacts -ne 8 -or
+    $demoManifest.summary.findings -ne 12 -or
+    $demoManifest.summary.verified -ne $true -or
+    $demoManifest.summary.comparison_changes -ne 4) {
+  throw "Demo manifest summary is invalid"
+}
+foreach ($artifact in $demoManifest.artifacts) {
+  $artifactPath = Join-Path $demoDir $artifact.name
+  if (-not (Test-Path -LiteralPath $artifactPath)) {
+    throw "Demo artifact is missing: $($artifact.name)"
+  }
+  $actualHash = (Get-FileHash -LiteralPath $artifactPath -Algorithm SHA256).Hash.ToLowerInvariant()
+  if ($actualHash -ne $artifact.sha256) {
+    throw "Demo artifact digest mismatch: $($artifact.name)"
   }
 }
 
