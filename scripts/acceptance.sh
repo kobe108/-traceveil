@@ -10,12 +10,15 @@ moon test
 moon build --release
 
 version=$(moon run cmd/main -- --version)
-if [ "$version" != "TraceVeil 0.13.0" ]; then
+if [ "$version" != "TraceVeil 0.13.1" ]; then
   echo "Unexpected CLI version: $version" >&2
   exit 1
 fi
 version_number=${version#TraceVeil }
 release_binary="_build/native/release/build/cmd/main/main"
+if [ ! -f "$release_binary" ]; then
+  release_binary="${release_binary}.exe"
+fi
 if [ "$("$release_binary" --version)" != "$version" ]; then
   echo "Unexpected native binary version" >&2
   exit 1
@@ -24,7 +27,7 @@ fi
 sh scripts/smoke.sh
 moon package
 
-package="_build/publish/kobe108-traceveil-0.13.0.zip"
+package="_build/publish/kobe108-traceveil-0.13.1.zip"
 if [ ! -f "$package" ]; then
   echo "Packaged module is missing: $package" >&2
   exit 1
@@ -54,4 +57,4 @@ sh scripts/package-release.sh "$version_number" _build/release-check
   sha256sum -c *.sha256
 )
 
-echo "TraceVeil 0.13.0 acceptance passed."
+echo "TraceVeil 0.13.1 acceptance passed."

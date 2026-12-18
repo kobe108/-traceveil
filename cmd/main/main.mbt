@@ -474,7 +474,7 @@ fn demo_manifest_json(
   ]
   let tool = Map([])
   tool.set("name", Json::string("TraceVeil"))
-  tool.set("version", Json::string("0.13.0"))
+  tool.set("version", Json::string("0.13.1"))
   let summary = Map([])
   summary.set("entries", Json::number(result.entry_count().to_double()))
   summary.set("findings", Json::number(result.redaction_count().to_double()))
@@ -945,7 +945,7 @@ fn main {
     return
   }
   if all_args.length() == 2 && all_args[1] == "--version" {
-    println("TraceVeil 0.13.0")
+    println("TraceVeil 0.13.1")
     return
   }
   let args = if all_args.length() > 0 { all_args[1:].to_owned() } else { [] }

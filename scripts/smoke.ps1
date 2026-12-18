@@ -231,7 +231,7 @@ $sarif = Get-Content -Raw $auditSarif | ConvertFrom-Json
 if ($sarif.version -ne "2.1.0" -or
     $sarif.runs.Count -ne 1 -or
     $sarif.runs[0].tool.driver.name -ne "TraceVeil" -or
-    $sarif.runs[0].tool.driver.semanticVersion -ne "0.13.0" -or
+    $sarif.runs[0].tool.driver.semanticVersion -ne "0.13.1" -or
     $sarif.runs[0].tool.driver.rules.Count -ne 10 -or
     $sarif.runs[0].results.Count -ne 12 -or
     $sarif.runs[0].properties.clean -ne $false) {
@@ -303,7 +303,7 @@ foreach ($keyedFile in @($keyedSafe, $keyedReport, $keyedReceipt)) {
 $demoManifestPath = Join-Path $demoDir "demo.manifest.json"
 $demoManifest = Get-Content -Raw $demoManifestPath | ConvertFrom-Json
 if ($demoManifest.schema_version -ne 1 -or
-    $demoManifest.tool.version -ne "0.13.0" -or
+    $demoManifest.tool.version -ne "0.13.1" -or
     $demoManifest.inputs.Count -ne 3 -or
     $demoManifest.summary.artifacts -ne 8 -or
     $demoManifest.summary.findings -ne 12 -or

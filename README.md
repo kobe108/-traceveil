@@ -80,11 +80,11 @@ The Release workflow builds standalone Linux and Windows archives on every `v*` 
 Local packaging uses the same scripts as CI:
 
 ```powershell
-powershell -NoProfile -ExecutionPolicy Bypass -File scripts\package-release.ps1 -Version 0.13.0
+powershell -NoProfile -ExecutionPolicy Bypass -File scripts\package-release.ps1 -Version 0.13.1
 ```
 
 ```bash
-sh scripts/package-release.sh 0.13.0 dist
+sh scripts/package-release.sh 0.13.1 dist
 ```
 
 The workflow extracts the archive in a clean directory, verifies its checksum and version, and runs `demo` from the packaged standalone binary.
@@ -296,7 +296,7 @@ The schema includes:
   "schema_version": 1,
   "tool": {
     "name": "TraceVeil",
-    "version": "0.13.0"
+    "version": "0.13.1"
   },
   "source": "trace.har",
   "selection": "all",
@@ -479,7 +479,7 @@ The current implementation includes:
 - automated tests covering the main redaction paths
 - a checked-in end-to-end HAR example and report
 
-The `0.13.0` release adds graded audit gates and a reproducible Linux/Windows native release pipeline with checksums and standalone demo verification. The next steps are tracked in [docs/PROPOSAL.md](docs/PROPOSAL.md).
+The `0.13.1` release adds graded audit gates and a reproducible Linux/Windows native release pipeline with checksums and standalone demo verification. The next steps are tracked in [docs/PROPOSAL.md](docs/PROPOSAL.md).
 
 ## Development
 

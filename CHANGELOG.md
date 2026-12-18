@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.13.1 - 2026-12-19
+
+- Fixed Unix acceptance and release packaging for MoonBit executables emitted as `main.exe`.
+- Kept compatibility with toolchains that emit an extensionless `main` binary.
+- Revalidated Linux/Windows archive extraction, standalone demos, and GitHub Release publishing.
+
 ## 0.13.0 - 2026-12-19
 
 - Added `audit --fail-on none|low|medium|high|any` severity gates.

@@ -16,6 +16,9 @@ fi
 
 binary="_build/native/release/build/cmd/main/main"
 if [ ! -f "$binary" ]; then
+  binary="${binary}.exe"
+fi
+if [ ! -f "$binary" ]; then
   echo "Release binary is missing: $binary" >&2
   exit 1
 fi

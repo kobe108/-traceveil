@@ -4,7 +4,7 @@
 | --- | --- |
 | 参赛者 | kobe108 |
 | 开源仓库 | https://github.com/kobe108/-traceveil （公开，Apache-2.0，CI 绿） |
-| 交付版本 | GitHub main / tag `v0.13.0`；模块包与 Linux/Windows 原生归档均带 SHA-256 |
+| 交付版本 | GitHub main / tag `v0.13.1`；模块包与 Linux/Windows 原生归档均带 SHA-256 |
 | 语言与依赖 | MoonBit；核心库使用官方 `moonbitlang/x` 的 crypto 与 fs；无远程服务依赖 |
 | 规模 | Native 29 项测试与端到端演示通过；10 个脱敏类别、双指纹模式、回执与 SARIF |
 
