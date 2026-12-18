@@ -138,6 +138,16 @@ if ($LASTEXITCODE -ne 0) {
   throw "Reproducible demo failed"
 }
 
+$bundleInput = Join-Path $tmpDir "bundle-input"
+$bundleOutput = Join-Path $tmpDir "bundle-output"
+New-Item -ItemType Directory -Force -Path $bundleInput | Out-Null
+Copy-Item -LiteralPath "examples/sample.har" -Destination (Join-Path $bundleInput "sample.har") -Force
+Copy-Item -LiteralPath "examples/multi-page.har" -Destination (Join-Path $bundleInput "multi.har") -Force
+moon run cmd/main -- bundle $bundleInput --out-dir $bundleOutput
+if ($LASTEXITCODE -ne 0) {
+  throw "Bundle command failed"
+}
+
 $forbidden = @(
   "tok_live_demo_123",
   "cookie-session-demo",
@@ -164,7 +174,11 @@ $files = @(
   (Join-Path $demoDir "sample.safe.har"),
   (Join-Path $demoDir "sample.report.md"),
   (Join-Path $demoDir "sample.receipt.json"),
-  (Join-Path $demoDir "sample.audit.sarif")
+  (Join-Path $demoDir "sample.audit.sarif"),
+  (Join-Path $bundleOutput "sample.safe.har"),
+  (Join-Path $bundleOutput "sample.report.md"),
+  (Join-Path $bundleOutput "sample.receipt.json"),
+  (Join-Path $bundleOutput "sample.audit.sarif")
 )
 
 foreach ($value in $forbidden) {
@@ -231,7 +245,7 @@ $sarif = Get-Content -Raw $auditSarif | ConvertFrom-Json
 if ($sarif.version -ne "2.1.0" -or
     $sarif.runs.Count -ne 1 -or
     $sarif.runs[0].tool.driver.name -ne "TraceVeil" -or
-    $sarif.runs[0].tool.driver.semanticVersion -ne "0.13.1" -or
+    $sarif.runs[0].tool.driver.semanticVersion -ne "0.14.0" -or
     $sarif.runs[0].tool.driver.rules.Count -ne 10 -or
     $sarif.runs[0].results.Count -ne 12 -or
     $sarif.runs[0].properties.clean -ne $false) {
@@ -303,7 +317,7 @@ foreach ($keyedFile in @($keyedSafe, $keyedReport, $keyedReceipt)) {
 $demoManifestPath = Join-Path $demoDir "demo.manifest.json"
 $demoManifest = Get-Content -Raw $demoManifestPath | ConvertFrom-Json
 if ($demoManifest.schema_version -ne 1 -or
-    $demoManifest.tool.version -ne "0.13.1" -or
+    $demoManifest.tool.version -ne "0.14.0" -or
     $demoManifest.inputs.Count -ne 3 -or
     $demoManifest.summary.artifacts -ne 8 -or
     $demoManifest.summary.findings -ne 12 -or
@@ -320,6 +334,50 @@ foreach ($artifact in $demoManifest.artifacts) {
   if ($actualHash -ne $artifact.sha256) {
     throw "Demo artifact digest mismatch: $($artifact.name)"
   }
+}
+
+$bundleManifestPath = Join-Path $bundleOutput "bundle.manifest.json"
+$bundleManifest = Get-Content -Raw $bundleManifestPath | ConvertFrom-Json
+if ($bundleManifest.schema_version -ne 1 -or
+    $bundleManifest.tool.version -ne "0.14.0" -or
+    $bundleManifest.summary.files -ne 2 -or
+    $bundleManifest.summary.entries -ne 4 -or
+    $bundleManifest.summary.findings -ne 20 -or
+    $bundleManifest.summary.verified -ne $true -or
+    $bundleManifest.summary.marker_mode -ne "sha256-prefix") {
+  throw "Bundle manifest summary is invalid"
+}
+foreach ($item in $bundleManifest.files) {
+  $safePath = Join-Path $bundleOutput $item.safe_har
+  $inputPath = Join-Path $bundleInput $item.input
+  if (-not (Test-Path -LiteralPath $safePath) -or
+      -not (Test-Path -LiteralPath (Join-Path $bundleOutput $item.report)) -or
+      -not (Test-Path -LiteralPath (Join-Path $bundleOutput $item.receipt)) -or
+      -not (Test-Path -LiteralPath (Join-Path $bundleOutput $item.sarif))) {
+    throw "Bundle artifact is missing: $($item.input)"
+  }
+  $sourceHash = (Get-FileHash -LiteralPath $inputPath -Algorithm SHA256).Hash.ToLowerInvariant()
+  $outputHash = (Get-FileHash -LiteralPath $safePath -Algorithm SHA256).Hash.ToLowerInvariant()
+  if ($sourceHash -ne $item.source_sha256 -or $outputHash -ne $item.output_sha256) {
+    throw "Bundle digest mismatch: $($item.input)"
+  }
+}
+
+$badBundleInput = Join-Path $tmpDir "bundle-invalid-input"
+$badBundleOutput = Join-Path $tmpDir "bundle-invalid-output"
+New-Item -ItemType Directory -Force -Path $badBundleInput | Out-Null
+Copy-Item -LiteralPath "examples/sample.har" -Destination (Join-Path $badBundleInput "sample.har") -Force
+[IO.File]::WriteAllText((Join-Path $badBundleInput "broken.har"), "{not valid HAR")
+if (Test-Path -LiteralPath $badBundleOutput) {
+  Remove-Item -LiteralPath $badBundleOutput -Recurse -Force
+}
+$previousErrorAction = $ErrorActionPreference
+$ErrorActionPreference = "Continue"
+moon run cmd/main -- bundle $badBundleInput --out-dir $badBundleOutput 2>$null | Out-Null
+$badBundleCode = $LASTEXITCODE
+$ErrorActionPreference = $previousErrorAction
+if ($badBundleCode -eq 0 -or (Test-Path -LiteralPath $badBundleOutput)) {
+  throw "Invalid bundle input was accepted or partially written"
 }
 
 $missingKeySafe = Join-Path $tmpDir "missing-key.safe.har"

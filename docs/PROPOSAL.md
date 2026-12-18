@@ -118,6 +118,13 @@ TraceVeil does not attempt to replace those packages. Its contribution is the en
 - Generate and verify SHA-256 checksums before publishing tag artifacts.
 - Extract each archive and run its standalone `--version` and `demo` commands in CI.
 
+### Atomic HAR bundles
+
+- Process all top-level HAR files in a directory in deterministic filename order.
+- Emit safe HAR, report, receipt, and SARIF artifacts for every source file.
+- Summarize entry, finding, severity, verification, and digest metadata in `bundle.manifest.json`.
+- Precompute and verify the entire batch before creating output, preventing partial publication.
+
 ### HAR regression comparison
 
 - Compare sanitized traces by method, host, and path.
@@ -143,6 +150,7 @@ TraceVeil does not attempt to replace those packages. Its contribution is the en
 - `moon test` passes.
 - `traceveil demo --out-dir <dir>` reproduces every artifact and manifest digest.
 - `audit --fail-on` and native release packaging pass the one-command acceptance gate.
+- Invalid bundle input fails without creating partial output; valid bundles pass digest checks.
 - A sample HAR containing at least eight categories of sensitive data can be sanitized end to end.
 - The sanitized sample contains none of the original synthetic secrets.
 - The report never repeats the original secret value.

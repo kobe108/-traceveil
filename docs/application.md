@@ -4,9 +4,9 @@
 | --- | --- |
 | 参赛者 | kobe108 |
 | 开源仓库 | https://github.com/kobe108/-traceveil （公开，Apache-2.0，CI 绿） |
-| 交付版本 | GitHub main / tag `v0.13.1`；模块包与 Linux/Windows 原生归档均带 SHA-256 |
+| 交付版本 | GitHub main / tag `v0.14.0`；模块包与 Linux/Windows 原生归档均带 SHA-256 |
 | 语言与依赖 | MoonBit；核心库使用官方 `moonbitlang/x` 的 crypto 与 fs；无远程服务依赖 |
-| 规模 | Native 29 项测试与端到端演示通过；10 个脱敏类别、双指纹模式、回执与 SARIF |
+| 规模 | Native 29 项测试、demo 与多 HAR bundle 通过；10 个脱敏类别、双指纹、回执与 SARIF |
 
 ## 一、目标与场景
 
@@ -47,7 +47,7 @@ HAR JSON -> semantic traversal -> selection -> rule classification
 
 | 能力 | 交付物 | 状态 |
 | --- | --- | --- |
-| 隐私审计与可复现演示 | `har.mbt`、`scanner.mbt`、`demo --out-dir`、JSON/HTML/SARIF | 已完成 |
+| 隐私审计、批量处理与演示 | `har.mbt`、`scanner.mbt`、`bundle`、`demo --out-dir` | 已完成 |
 | 稳定脱敏与策略 | CLI、库 API、Body 策略、自定义规则、allowlist、HMAC、`--fail-on` 分级门禁 | 已完成 |
 | 安全验证 | `verify` 文本/JSON/SARIF 输出与非零失败门禁 | 已完成 |
 | 可验证回执 | `redact --receipt`、输入/输出 SHA-256、策略与发现统计 | 已完成 |
@@ -61,10 +61,10 @@ HAR JSON -> semantic traversal -> selection -> rule classification
 | `moon fmt --check` + `moon check -d` | 格式一致且零警告 |
 | `moon test` | 29/29 通过：文本、URL、HAR、策略、`drop` 幂等、HMAC、阈值统计、规则、回执、HTML、比较与 SARIF |
 | `moon build --release` | Native Release CLI 构建成功 |
-| `scripts/acceptance.ps1` / `sh scripts/acceptance.sh` | 一键贯通格式、29 项测试、原生二进制、SARIF、demo、模块包与发布归档校验 |
+| `scripts/acceptance.ps1` / `sh scripts/acceptance.sh` | 一键贯通格式、29 项测试、原生二进制、SARIF、demo、原子 bundle、模块包与发布归档 |
 | `audit examples/sample.har --format sarif` | 1 个 run、10 条规则、12 条结果，规则引用与结果位置完整 |
 | `verify sample.safe.har --format sarif` | `results` 为空且 `clean: true`，安全轨迹通过门禁 |
 | `moon package` / `package-release` | 模块包、Linux/Windows 原生归档、独立 demo 和 SHA-256 checksum 均通过 |
-| 确定性与安全 | 同输入同密钥标记稳定、换密钥不可关联；密钥不进入 HAR、报告、回执或 SARIF |
+| 确定性与安全 | 同输入稳定、HMAC 换密钥不可关联；密钥不落盘；无效 bundle 不产生部分输出 |
 
 **材料**：[项目说明](https://github.com/kobe108/-traceveil/blob/main/README.md)、[整改说明](https://github.com/kobe108/-traceveil/blob/main/docs/REMEDIATION.md)、[工程方案](https://github.com/kobe108/-traceveil/blob/main/docs/PROPOSAL.md)、[脱敏回执](https://github.com/kobe108/-traceveil/blob/main/examples/sample.receipt.json)、[demo 清单](https://github.com/kobe108/-traceveil/blob/main/examples/demo.manifest.json)、[SARIF 示例](https://github.com/kobe108/-traceveil/blob/main/examples/sample.audit.sarif) 与 CI 记录。

@@ -80,14 +80,36 @@ The Release workflow builds standalone Linux and Windows archives on every `v*` 
 Local packaging uses the same scripts as CI:
 
 ```powershell
-powershell -NoProfile -ExecutionPolicy Bypass -File scripts\package-release.ps1 -Version 0.13.1
+powershell -NoProfile -ExecutionPolicy Bypass -File scripts\package-release.ps1 -Version 0.14.0
 ```
 
 ```bash
-sh scripts/package-release.sh 0.13.1 dist
+sh scripts/package-release.sh 0.14.0 dist
 ```
 
 The workflow extracts the archive in a clean directory, verifies its checksum and version, and runs `demo` from the packaged standalone binary.
+
+### Process a directory as one bundle
+
+Sanitize all top-level `.har` files in a directory as one deterministic bundle:
+
+```bash
+moon run cmd/main -- bundle traces/ \
+  --out-dir sanitized/ \
+  --config examples/traceveil.rules.json \
+  --body drop
+```
+
+For every `name.har`, TraceVeil writes:
+
+- `name.safe.har`;
+- `name.report.md`;
+- `name.receipt.json`;
+- `name.audit.sarif`.
+
+The command also writes `bundle.manifest.json` with per-file source/output SHA-256 digests, entry and finding totals, severity counts, verification status, and marker mode. Files are sorted before processing. Every HAR is sanitized and verified in memory before the output directory is created, so an invalid input fails the batch without leaving partial results.
+
+`bundle` accepts the same `--config`, `--body`, and `--key-env` options as single-file redaction.
 
 Audit a trace:
 
@@ -296,7 +318,7 @@ The schema includes:
   "schema_version": 1,
   "tool": {
     "name": "TraceVeil",
-    "version": "0.13.1"
+    "version": "0.14.0"
   },
   "source": "trace.har",
   "selection": "all",
@@ -476,10 +498,11 @@ The current implementation includes:
 - a deterministic one-command demo with digest-verified artifacts
 - graded CI audit thresholds through `--fail-on`
 - cross-platform native release archives built from tagged commits
+- atomic multi-HAR bundles with deterministic per-file manifests
 - automated tests covering the main redaction paths
 - a checked-in end-to-end HAR example and report
 
-The `0.13.1` release adds graded audit gates and a reproducible Linux/Windows native release pipeline with checksums and standalone demo verification. The next steps are tracked in [docs/PROPOSAL.md](docs/PROPOSAL.md).
+The `0.14.0` release adds atomic multi-HAR directory bundles with per-file reports, receipts, SARIF, digests, and failure isolation. The next steps are tracked in [docs/PROPOSAL.md](docs/PROPOSAL.md).
 
 ## Development
 

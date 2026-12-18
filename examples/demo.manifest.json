@@ -2,7 +2,7 @@
   "schema_version": 1,
   "tool": {
     "name": "TraceVeil",
-    "version": "0.13.1"
+    "version": "0.14.0"
   },
   "inputs": [
     {
@@ -41,32 +41,32 @@
     {
       "name": "sample.receipt.json",
       "role": "receipt",
-      "sha256": "75d9d200434e1ba22182293888883a628e92e63cacfc2725a2166cefdeca61e7"
+      "sha256": "c3a74766b034be797e77db02644955b987908b32a3817cd8d411fb0d1ee3d7d8"
     },
     {
       "name": "sample.audit.json",
       "role": "audit-json",
-      "sha256": "8382deae85e549ec9adc2662aaf3226ec74d767f6759facd4eb22544cef8b31d"
+      "sha256": "ea10c2048123ab751d5c76541be5b01d87267421e72b506c53197da04c42bc5f"
     },
     {
       "name": "sample.audit.sarif",
       "role": "audit-sarif",
-      "sha256": "7b4c68fbaf392f2f561803fa6a23d36925ffe1e730131c6acbd042392b2c59da"
+      "sha256": "0a421b9c2c1b18fa6b506ab2d33150ccf104c698ffe9a4d4b792189af5729e44"
     },
     {
       "name": "sample.verification.sarif",
       "role": "verification-sarif",
-      "sha256": "541ed5b76b2395052b8a1b66fa27d82fff5b6d2b9a0a7264586e1813101892e6"
+      "sha256": "44df77d1b58e362d6a60f2d78709be207089e8482b53d4d956f0e239b62b4631"
     },
     {
       "name": "compare.report.json",
       "role": "comparison-json",
-      "sha256": "2efc188ddbe056f031ef3986204d473a3d268cfd8c4185566e9b61fb708d0915"
+      "sha256": "307de23712770e88031a78f2fa80ef2fad184d0158c3ecd3d47d8f358eaf55d9"
     },
     {
       "name": "compare.report.html",
       "role": "comparison-html",
-      "sha256": "68d033e893045376f49ce33755f88175dcd420e660ff5214f7f28b56fd8e9fd7"
+      "sha256": "85ec56810def59f4b58dc77dbb9f91066afd07d64a2bcb16054d96c69a1fd7ec"
     }
   ]
 }

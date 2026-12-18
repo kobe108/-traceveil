@@ -18,6 +18,8 @@ fn help_text() -> String {
   "  traceveil compare <baseline.har> <candidate.har>\n" +
   "                          [--format text|json|html]\n" +
   "                          [--max-changes <0-250>] [--report <path>] [--strict]\n" +
+  "  traceveil bundle <input-dir> --out-dir <dir> [--config <rules.json>]\n" +
+  "                          [--body redact|drop|keep] [--key-env <ENV_VAR>]\n" +
   "  traceveil demo --out-dir <dir>\n" +
   "  traceveil --help\n" +
   "  traceveil --version\n\n" +
@@ -55,6 +57,36 @@ struct Cli {
   mut strict : Bool
   mut fail_on : FailOn
   mut fail_on_set : Bool
+}
+
+///|
+priv struct BundleCli {
+  input_dir : String
+  output_dir : String
+  config_path : String?
+  key_env : String?
+  body_policy : @traceveil.BodyPolicy
+  body_explicit : Bool
+}
+
+///|
+priv struct BundleItem {
+  input_name : String
+  safe_name : String
+  report_name : String
+  receipt_name : String
+  sarif_name : String
+  source_sha256 : String
+  output_sha256 : String
+  entries : Int32
+  findings : Int32
+  high : Int32
+  medium : Int32
+  low : Int32
+  sanitized_har : String
+  report : String
+  receipt : String
+  sarif : String
 }
 
 ///|
@@ -474,7 +506,7 @@ fn demo_manifest_json(
   ]
   let tool = Map([])
   tool.set("name", Json::string("TraceVeil"))
-  tool.set("version", Json::string("0.13.1"))
+  tool.set("version", Json::string("0.14.0"))
   let summary = Map([])
   summary.set("entries", Json::number(result.entry_count().to_double()))
   summary.set("findings", Json::number(result.redaction_count().to_double()))
@@ -521,6 +553,309 @@ fn parse_demo_out_dir(args : Array[String]) -> String raise {
     Some(path) => path
     None => fail("demo requires --out-dir <dir>")
   }
+}
+
+///|
+fn parse_bundle_cli(args : Array[String]) -> BundleCli raise {
+  if args.length() < 2 {
+    fail("bundle requires <input-dir>")
+  }
+  let input_dir = args[1]
+  let mut output_dir : String? = None
+  let mut config_path : String? = None
+  let mut key_env : String? = None
+  let mut body_policy = @traceveil.Redact
+  let mut body_explicit = false
+  let mut index = 2
+  while index < args.length() {
+    match args[index] {
+      "--out-dir" | "-o" => {
+        if index + 1 >= args.length() {
+          fail("Missing directory after \{args[index]}")
+        }
+        if args[index + 1].is_empty() {
+          fail("--out-dir requires a non-empty directory")
+        }
+        output_dir = Some(args[index + 1])
+        index += 2
+      }
+      "--config" => {
+        if index + 1 >= args.length() {
+          fail("Missing path after --config")
+        }
+        config_path = Some(args[index + 1])
+        index += 2
+      }
+      "--key-env" => {
+        if index + 1 >= args.length() {
+          fail("Missing environment variable name after --key-env")
+        }
+        if args[index + 1].is_empty() {
+          fail("--key-env requires a non-empty environment variable name")
+        }
+        key_env = Some(args[index + 1])
+        index += 2
+      }
+      "--body" => {
+        if index + 1 >= args.length() {
+          fail("Missing value after --body")
+        }
+        body_policy = parse_body_policy(args[index + 1])
+        body_explicit = true
+        index += 2
+      }
+      unknown => fail("Unknown bundle option: \{unknown}\n\n\{help_text()}")
+    }
+  }
+  let output_dir = match output_dir {
+    Some(path) => path
+    None => fail("bundle requires --out-dir <dir>")
+  }
+  { input_dir, output_dir, config_path, key_env, body_policy, body_explicit, }
+}
+
+///|
+fn load_rules_config(config_path : String?) -> @traceveil.RuleConfig {
+  match config_path {
+    None => @traceveil.RuleConfig::empty()
+    Some(path) => {
+      let config_source = read_text(path, "rule config")
+      @traceveil.parse_rule_config(config_source) catch {
+        _ => abort("Invalid TraceVeil rule config: \{path}")
+      }
+    }
+  }
+}
+
+///|
+fn load_marker_key(key_env : String?) -> String? {
+  match key_env {
+    Some(name) =>
+      match @env.get_env_var(name) {
+        Some(value) =>
+          if value.length() < 16 {
+            abort(
+              "Environment variable \{name} must contain at least 16 characters",
+            )
+          } else {
+            Some(value)
+          }
+        None => abort("Environment variable \{name} is not set")
+      }
+    None => None
+  }
+}
+
+///|
+fn build_redaction_options(
+  rules : @traceveil.RuleConfig,
+  body_policy : @traceveil.BodyPolicy,
+  body_explicit : Bool,
+  marker_key : String?,
+) -> @traceveil.RedactionOptions {
+  let mut options = @traceveil.RedactionOptions::from_rules(rules)
+  if body_explicit {
+    options = options.with_body_policy(body_policy)
+  }
+  match marker_key {
+    Some(key) => options = options.with_marker_key(key)
+    None => ()
+  }
+  options
+}
+
+///|
+fn list_bundle_har_files(directory : String) -> Array[String] {
+  if !@fs.path_exists(directory) {
+    abort("Bundle input directory does not exist: \{directory}")
+  }
+  let is_directory = @fs.is_dir(directory) catch {
+    _ => abort("Unable to inspect bundle input directory: \{directory}")
+  }
+  if !is_directory {
+    abort("Bundle input path is not a directory: \{directory}")
+  }
+  let entries = @fs.read_dir(directory) catch {
+    _ => abort("Unable to read bundle input directory: \{directory}")
+  }
+  let files = Array()
+  for entry in entries {
+    let name = entry
+    if name.length() > 4 && name.has_suffix(".har") {
+      let path = join_output_path(directory, name)
+      let is_file = @fs.is_file(path) catch { _ => false }
+      if is_file {
+        files.push(name)
+      }
+    }
+  }
+  files.sort()
+  if files.is_empty() {
+    abort("Bundle input directory contains no .har files: \{directory}")
+  }
+  files
+}
+
+///|
+fn bundle_item_json(item : BundleItem) -> Json {
+  let record = Map([])
+  record.set("input", Json::string(item.input_name))
+  record.set("safe_har", Json::string(item.safe_name))
+  record.set("report", Json::string(item.report_name))
+  record.set("receipt", Json::string(item.receipt_name))
+  record.set("sarif", Json::string(item.sarif_name))
+  record.set("source_sha256", Json::string(item.source_sha256))
+  record.set("output_sha256", Json::string(item.output_sha256))
+  record.set("entries", Json::number(item.entries.to_double()))
+  record.set("findings", Json::number(item.findings.to_double()))
+  record.set("high", Json::number(item.high.to_double()))
+  record.set("medium", Json::number(item.medium.to_double()))
+  record.set("low", Json::number(item.low.to_double()))
+  record.set("verified", Json::boolean(true))
+  Json::object(record)
+}
+
+///|
+fn bundle_manifest_json(
+  items : Array[BundleItem],
+  entries : Int32,
+  findings : Int32,
+  high : Int32,
+  medium : Int32,
+  low : Int32,
+  marker_mode : @traceveil.MarkerMode,
+) -> String {
+  let files = Array()
+  for item in items {
+    files.push(bundle_item_json(item))
+  }
+  let tool = Map([])
+  tool.set("name", Json::string("TraceVeil"))
+  tool.set("version", Json::string("0.14.0"))
+  let summary = Map([])
+  summary.set("files", Json::number(items.length().to_double()))
+  summary.set("entries", Json::number(entries.to_double()))
+  summary.set("findings", Json::number(findings.to_double()))
+  summary.set("high", Json::number(high.to_double()))
+  summary.set("medium", Json::number(medium.to_double()))
+  summary.set("low", Json::number(low.to_double()))
+  summary.set("verified", Json::boolean(true))
+  summary.set("marker_mode", Json::string(marker_mode.to_string()))
+  let root = Map([])
+  root.set("schema_version", Json::number(1.0))
+  root.set("tool", Json::object(tool))
+  root.set("summary", Json::object(summary))
+  root.set("files", Json::array(files))
+  Json::object(root).stringify(indent=2)
+}
+
+///|
+fn process_bundle(cli : BundleCli) -> Unit {
+  let input_files = list_bundle_har_files(cli.input_dir)
+  let rules = load_rules_config(cli.config_path)
+  let marker_key = load_marker_key(cli.key_env)
+  let options = build_redaction_options(
+    rules,
+    cli.body_policy,
+    cli.body_explicit,
+    marker_key,
+  )
+  let marker_mode = match marker_key {
+    Some(_) => @traceveil.Hmac
+    None => @traceveil.Standard
+  }
+  let items = Array()
+  let mut total_entries = 0
+  let mut total_findings = 0
+  let mut total_high = 0
+  let mut total_medium = 0
+  let mut total_low = 0
+  for name in input_files {
+    let input_name = join_output_path(cli.input_dir, name)
+    let source = read_text(input_name, "bundle input HAR")
+    let stem = name[:name.length() - 4].to_owned()
+    let safe_name = stem + ".safe.har"
+    let report_name = stem + ".report.md"
+    let receipt_name = stem + ".receipt.json"
+    let sarif_name = stem + ".audit.sarif"
+    let result = @traceveil.sanitize_har(
+      source,
+      source_name=input_name,
+      options~,
+    ) catch {
+      Failure(message) => abort(message)
+      _ => abort("Unable to sanitize bundle HAR: \{input_name}")
+    }
+    let verification = @traceveil.verify_har(
+      result.sanitized_har(),
+      source_name=safe_name,
+      options~,
+    ) catch {
+      Failure(message) => abort(message)
+      _ => abort("Unable to verify bundle HAR: \{input_name}")
+    }
+    if !verification.is_clean() {
+      abort("Bundle verification found residual values in: \{input_name}")
+    }
+    let safe_har = result.sanitized_har()
+    let item = {
+      input_name: name,
+      safe_name,
+      report_name,
+      receipt_name,
+      sarif_name,
+      source_sha256: result.source_sha256(),
+      output_sha256: sha256_text(safe_har),
+      entries: result.entry_count(),
+      findings: result.redaction_count(),
+      high: result.high_finding_count(),
+      medium: result.medium_finding_count(),
+      low: result.low_finding_count(),
+      sanitized_har: safe_har,
+      report: result.report(),
+      receipt: result.receipt_json(output_name=safe_name, verified=true),
+      sarif: result.sarif_json(),
+    }
+    total_entries += item.entries
+    total_findings += item.findings
+    total_high += item.high
+    total_medium += item.medium
+    total_low += item.low
+    items.push(item)
+  }
+  let manifest = bundle_manifest_json(
+    items, total_entries, total_findings, total_high, total_medium, total_low, marker_mode,
+  )
+  ensure_output_directory(cli.output_dir)
+  for item in items {
+    write_text(
+      join_output_path(cli.output_dir, item.safe_name),
+      item.sanitized_har,
+      "bundle sanitized HAR",
+    )
+    write_text(
+      join_output_path(cli.output_dir, item.report_name),
+      item.report,
+      "bundle privacy report",
+    )
+    write_text(
+      join_output_path(cli.output_dir, item.receipt_name),
+      item.receipt,
+      "bundle receipt",
+    )
+    write_text(
+      join_output_path(cli.output_dir, item.sarif_name),
+      item.sarif,
+      "bundle SARIF report",
+    )
+  }
+  let manifest_path = join_output_path(cli.output_dir, "bundle.manifest.json")
+  write_text(manifest_path, manifest, "bundle manifest")
+  println("TraceVeil bundle written to \{cli.output_dir}")
+  println(
+    "Bundled \{items.length()} HAR file(s), \{total_entries} entry/entries and \{total_findings} finding(s).",
+  )
+  println("Manifest: \{manifest_path}")
 }
 
 ///|
@@ -727,38 +1062,14 @@ fn process(cli : Cli) -> Unit {
     return
   }
   let source = read_input(cli.input)
-  let marker_key = match cli.key_env {
-    Some(name) =>
-      match @env.get_env_var(name) {
-        Some(value) =>
-          if value.length() < 16 {
-            abort(
-              "Environment variable \{name} must contain at least 16 characters",
-            )
-          } else {
-            Some(value)
-          }
-        None => abort("Environment variable \{name} is not set")
-      }
-    None => None
-  }
-  let rules = match cli.config_path {
-    None => @traceveil.RuleConfig::empty()
-    Some(path) => {
-      let config_source = read_text(path, "rule config")
-      @traceveil.parse_rule_config(config_source) catch {
-        _ => abort("Invalid TraceVeil rule config: \{path}")
-      }
-    }
-  }
-  let mut options = @traceveil.RedactionOptions::from_rules(rules)
-  if cli.body_explicit {
-    options = options.with_body_policy(cli.body_policy)
-  }
-  match marker_key {
-    Some(key) => options = options.with_marker_key(key)
-    None => ()
-  }
+  let marker_key = load_marker_key(cli.key_env)
+  let rules = load_rules_config(cli.config_path)
+  let options = build_redaction_options(
+    rules,
+    cli.body_policy,
+    cli.body_explicit,
+    marker_key,
+  )
   let selection = match (cli.page_id, cli.entry_index) {
     (Some(page_id), None) => @traceveil.TraceSelection::page(page_id)
     (None, Some(entry_index)) => @traceveil.TraceSelection::entry(entry_index)
@@ -945,10 +1256,18 @@ fn main {
     return
   }
   if all_args.length() == 2 && all_args[1] == "--version" {
-    println("TraceVeil 0.13.1")
+    println("TraceVeil 0.14.0")
     return
   }
   let args = if all_args.length() > 0 { all_args[1:].to_owned() } else { [] }
+  if args.length() > 0 && args[0] == "bundle" {
+    let cli = parse_bundle_cli(args) catch {
+      Failure(message) => abort(message)
+      _ => abort(help_text())
+    }
+    process_bundle(cli)
+    return
+  }
   if args.length() > 0 && args[0] == "demo" {
     let output_dir = parse_demo_out_dir(args) catch {
       Failure(message) => abort(message)

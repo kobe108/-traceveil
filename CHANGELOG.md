@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.14.0 - 2026-12-19
+
+- Added `bundle <input-dir> --out-dir <dir>` for deterministic multi-HAR processing.
+- Added per-file safe HAR, Markdown report, receipt, and SARIF outputs.
+- Added `bundle.manifest.json` with aggregate and per-file digests and severity totals.
+- Added all-or-nothing precomputation so invalid inputs do not create partial output.
+- Shared CLI option-loading helpers across single-file and bundle workflows.
+
 ## 0.13.1 - 2026-12-19
 
 - Fixed Unix acceptance and release packaging for MoonBit executables emitted as `main.exe`.

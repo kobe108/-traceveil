@@ -18,6 +18,14 @@ moon run cmd/main -- redact examples/sample.har \
 demo_dir="$tmp_dir/demo"
 moon run cmd/main -- demo --out-dir "$demo_dir"
 
+bundle_input="$tmp_dir/bundle-input"
+bundle_output="$tmp_dir/bundle-output"
+rm -rf "$bundle_input" "$bundle_output"
+mkdir -p "$bundle_input"
+cp examples/sample.har "$bundle_input/sample.har"
+cp examples/multi-page.har "$bundle_input/multi.har"
+moon run cmd/main -- bundle "$bundle_input" --out-dir "$bundle_output"
+
 smoke_key="traceveil-smoke-hmac-key-2026"
 TRACEVEIL_SMOKE_KEY="$smoke_key" \
   moon run cmd/main -- redact examples/sample.har \
@@ -118,7 +126,11 @@ do
     "$demo_dir/sample.safe.har" \
     "$demo_dir/sample.report.md" \
     "$demo_dir/sample.receipt.json" \
-    "$demo_dir/sample.audit.sarif"
+    "$demo_dir/sample.audit.sarif" \
+    "$bundle_output/sample.safe.har" \
+    "$bundle_output/sample.report.md" \
+    "$bundle_output/sample.receipt.json" \
+    "$bundle_output/sample.audit.sarif"
   then
     echo "Sensitive sample value remained after redaction: $forbidden" >&2
     exit 1
@@ -141,7 +153,7 @@ done
 for expected in \
   '"version": "2.1.0"' \
   '"name": "TraceVeil"' \
-  '"semanticVersion": "0.13.1"' \
+  '"semanticVersion": "0.14.0"' \
   '"traceveil/v1":'
 do
   if ! grep -F "$expected" "$tmp_dir/sample.audit.sarif" >/dev/null; then
@@ -190,7 +202,7 @@ then
 fi
 
 for expected in \
-  '"version": "0.13.1"' \
+  '"version": "0.14.0"' \
   '"artifacts": 8' \
   '"findings": 12' \
   '"verified": true' \
@@ -216,6 +228,46 @@ do
     exit 1
   fi
 done
+
+for expected in \
+  '"version": "0.14.0"' \
+  '"files": 2' \
+  '"entries": 4' \
+  '"findings": 20' \
+  '"verified": true' \
+  '"marker_mode": "sha256-prefix"'
+do
+  if ! grep -F "$expected" "$bundle_output/bundle.manifest.json" >/dev/null; then
+    echo "Bundle manifest is invalid: $expected" >&2
+    exit 1
+  fi
+done
+for stem in sample multi
+do
+  for suffix in safe.har report.md receipt.json audit.sarif
+  do
+    if [ ! -f "$bundle_output/$stem.$suffix" ]; then
+      echo "Bundle artifact is missing: $stem.$suffix" >&2
+      exit 1
+    fi
+  done
+done
+
+bad_bundle_input="$tmp_dir/bundle-invalid-input"
+bad_bundle_output="$tmp_dir/bundle-invalid-output"
+rm -rf "$bad_bundle_input" "$bad_bundle_output"
+mkdir -p "$bad_bundle_input"
+cp examples/sample.har "$bad_bundle_input/sample.har"
+printf '%s\n' '{not valid HAR' > "$bad_bundle_input/broken.har"
+if moon run cmd/main -- bundle "$bad_bundle_input" --out-dir "$bad_bundle_output" 2>/dev/null
+then
+  echo "Invalid bundle input was accepted" >&2
+  exit 1
+fi
+if [ -e "$bad_bundle_output" ]; then
+  echo "Invalid bundle wrote partial output" >&2
+  exit 1
+fi
 
 for forbidden in \
   custom-header-secret \
