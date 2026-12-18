@@ -73,6 +73,22 @@ The demo writes:
 
 The manifest contains no timestamps or machine-specific absolute paths, so repeated runs on the same commit produce identical artifacts. See the checked-in [demo manifest](examples/demo.manifest.json) and [verification SARIF](examples/sample.verification.sarif).
 
+### Native release archives
+
+The Release workflow builds standalone Linux and Windows archives on every `v*` tag. Each archive contains the native executable, README, license, application document, examples, and `release.json`; a matching `.sha256` file is published alongside it.
+
+Local packaging uses the same scripts as CI:
+
+```powershell
+powershell -NoProfile -ExecutionPolicy Bypass -File scripts\package-release.ps1 -Version 0.13.0
+```
+
+```bash
+sh scripts/package-release.sh 0.13.0 dist
+```
+
+The workflow extracts the archive in a clean directory, verifies its checksum and version, and runs `demo` from the packaged standalone binary.
+
 Audit a trace:
 
 ```bash
@@ -131,6 +147,17 @@ Available body policies:
 | `keep` | Keep harmless body text while redacting explicit credential fields |
 
 Use `audit --strict` in CI when any finding should fail the job.
+
+Use a severity threshold when only important findings should block CI:
+
+```bash
+moon run cmd/main -- audit trace.har \
+  --format json \
+  --fail-on high \
+  --report audit.json
+```
+
+Supported values are `none`, `low`, `medium`, `high`, and `any`. `--strict` remains equivalent to failing on `any`; it cannot be combined with `--fail-on`.
 
 ### Select one page or entry
 
@@ -269,7 +296,7 @@ The schema includes:
   "schema_version": 1,
   "tool": {
     "name": "TraceVeil",
-    "version": "0.12.0"
+    "version": "0.13.0"
   },
   "source": "trace.har",
   "selection": "all",
@@ -447,10 +474,12 @@ The current implementation includes:
 - deterministic redaction receipts with SHA-256 digests
 - optional HMAC-SHA256 keyed fingerprints with key-free receipts and reports
 - a deterministic one-command demo with digest-verified artifacts
+- graded CI audit thresholds through `--fail-on`
+- cross-platform native release archives built from tagged commits
 - automated tests covering the main redaction paths
 - a checked-in end-to-end HAR example and report
 
-The `0.12.0` release adds a reproducible end-to-end demo command and deterministic manifest for final review. The next steps are tracked in [docs/PROPOSAL.md](docs/PROPOSAL.md).
+The `0.13.0` release adds graded audit gates and a reproducible Linux/Windows native release pipeline with checksums and standalone demo verification. The next steps are tracked in [docs/PROPOSAL.md](docs/PROPOSAL.md).
 
 ## Development
 
@@ -484,7 +513,7 @@ powershell -NoProfile -ExecutionPolicy Bypass -File scripts\acceptance.ps1
 sh scripts/acceptance.sh
 ```
 
-The acceptance gate runs formatting, warning-free checks, all tests, a Release build, CLI version verification, the privacy smoke suite, `moon package`, and package-content checks. GitHub Actions runs the same shell gate, so the acceptance claims in the application are exercised on every push.
+The acceptance gate runs formatting, warning-free checks, all tests, a Release build, CLI version verification, the privacy smoke suite, `moon package`, package-content checks, native release packaging, and checksum verification. GitHub Actions runs the same shell gate, so the acceptance claims in the application are exercised on every push.
 
 ## Why it does not duplicate existing Mooncakes packages
 

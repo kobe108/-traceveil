@@ -113,6 +113,7 @@ pub struct RedactionResult {
   fingerprint_length : Int32
   custom_rule_count : Int32
 }
+pub fn RedactionResult::at_or_above_count(Self, Severity) -> Int32
 pub fn RedactionResult::audit_html(Self, max_findings? : Int32) -> String
 pub fn RedactionResult::audit_json(Self) -> String
 pub fn RedactionResult::entry_count(Self) -> Int32

@@ -273,6 +273,18 @@ pub fn RedactionResult::low_finding_count(self : RedactionResult) -> Int32 {
 }
 
 ///|
+pub fn RedactionResult::at_or_above_count(
+  self : RedactionResult,
+  severity : Severity,
+) -> Int32 {
+  let threshold = severity_rank(severity)
+  self.findings
+  .iter()
+  .filter(fn(finding) { severity_rank(finding.severity) >= threshold })
+  .count()
+}
+
+///|
 /// Render a CI-friendly JSON audit report.
 ///
 /// The document contains paths, categories, and redaction markers, but never
@@ -290,7 +302,7 @@ pub fn RedactionResult::audit_json(self : RedactionResult) -> String {
   }
   let tool = Map([])
   tool.set("name", Json::string("TraceVeil"))
-  tool.set("version", Json::string("0.12.0"))
+  tool.set("version", Json::string("0.13.0"))
   let summary = Map([])
   summary.set("entries", Json::number(self.entry_count.to_double()))
   summary.set("findings", Json::number(self.redaction_count.to_double()))
@@ -527,8 +539,8 @@ pub fn RedactionResult::sarif_json(self : RedactionResult) -> String {
   run_properties.set("clean", Json::boolean(self.is_clean()))
   let driver = Map([])
   driver.set("name", Json::string("TraceVeil"))
-  driver.set("version", Json::string("0.12.0"))
-  driver.set("semanticVersion", Json::string("0.12.0"))
+  driver.set("version", Json::string("0.13.0"))
+  driver.set("semanticVersion", Json::string("0.13.0"))
   driver.set(
     "informationUri",
     Json::string("https://github.com/kobe108/-traceveil"),
@@ -603,7 +615,7 @@ pub fn RedactionResult::receipt_json(
 ) -> String {
   let tool = Map([])
   tool.set("name", Json::string("TraceVeil"))
-  tool.set("version", Json::string("0.12.0"))
+  tool.set("version", Json::string("0.13.0"))
   let source = Map([])
   source.set("name", Json::string(self.source_name))
   source.set("sha256", Json::string(self.source_sha256))

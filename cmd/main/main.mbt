@@ -5,7 +5,8 @@ fn help_text() -> String {
   "  traceveil audit <input.har> [--config <rules.json>]\n" +
   "                           [--format text|json|html|sarif]\n" +
   "                           [--max-findings <0-250>] [--report <path>]\n" +
-  "                           [--page <id> | --entry <index>] [--strict]\n" +
+  "                           [--page <id> | --entry <index>]\n" +
+  "                           [--strict | --fail-on none|high|medium|low|any]\n" +
   "                           [--key-env <ENV_VAR>]\n" +
   "  traceveil redact <input.har> --out <safe.har> [--report <path.md>]\n" +
   "                          [--config <rules.json>] [--body redact|drop|keep]\n" +
@@ -52,6 +53,8 @@ struct Cli {
   mut page_id : String?
   mut entry_index : Int32?
   mut strict : Bool
+  mut fail_on : FailOn
+  mut fail_on_set : Bool
 }
 
 ///|
@@ -60,6 +63,15 @@ enum AuditFormat {
   Json
   Html
   Sarif
+}
+
+///|
+enum FailOn {
+  Never
+  Any
+  High
+  Medium
+  Low
 }
 
 ///|
@@ -80,6 +92,29 @@ fn parse_audit_format(value : String) -> AuditFormat raise {
     "html" => Html
     "sarif" => Sarif
     _ => fail("Unknown audit format: \{value}")
+  }
+}
+
+///|
+fn parse_fail_on(value : String) -> FailOn raise {
+  match value {
+    "none" => Never
+    "any" => Any
+    "high" => High
+    "medium" => Medium
+    "low" => Low
+    _ => fail("Unknown --fail-on value: \{value}")
+  }
+}
+
+///|
+fn fail_on_name(value : FailOn) -> String {
+  match value {
+    Never => "none"
+    Any => "any"
+    High => "high"
+    Medium => "medium"
+    Low => "low"
   }
 }
 
@@ -171,6 +206,8 @@ fn parse_cli(args : Array[String]) -> Cli raise {
     page_id: None,
     entry_index: None,
     strict: false,
+    fail_on: Never,
+    fail_on_set: false,
   }
   let mut index = if command == "compare" { 3 } else { 2 }
   while index < args.length() {
@@ -269,6 +306,14 @@ fn parse_cli(args : Array[String]) -> Cli raise {
         cli.strict = true
         index += 1
       }
+      "--fail-on" => {
+        if index + 1 >= args.length() {
+          fail("Missing severity after --fail-on")
+        }
+        cli.fail_on = parse_fail_on(args[index + 1])
+        cli.fail_on_set = true
+        index += 2
+      }
       unknown => fail("Unknown option: \{unknown}\n\n\{help_text()}")
     }
   }
@@ -351,6 +396,14 @@ fn parse_cli(args : Array[String]) -> Cli raise {
       }
     None => ()
   }
+  if cli.fail_on_set {
+    if command != "audit" {
+      fail("--fail-on is only available for the audit command")
+    }
+    if cli.strict {
+      fail("--strict and --fail-on cannot be used together")
+    }
+  }
   cli
 }
 
@@ -421,7 +474,7 @@ fn demo_manifest_json(
   ]
   let tool = Map([])
   tool.set("name", Json::string("TraceVeil"))
-  tool.set("version", Json::string("0.12.0"))
+  tool.set("version", Json::string("0.13.0"))
   let summary = Map([])
   summary.set("entries", Json::number(result.entry_count().to_double()))
   summary.set("findings", Json::number(result.redaction_count().to_double()))
@@ -774,8 +827,25 @@ fn process(cli : Cli) -> Unit {
           println("Selection: \{selection.description()}")
         }
       }
-      if cli.strict && result.redaction_count() > 0 {
-        abort("Strict audit failed: redaction is required")
+      let should_fail = if cli.strict {
+        result.redaction_count() > 0
+      } else {
+        match cli.fail_on {
+          Never => false
+          Any => result.redaction_count() > 0
+          High => result.at_or_above_count(High) > 0
+          Medium => result.at_or_above_count(Medium) > 0
+          Low => result.at_or_above_count(Low) > 0
+        }
+      }
+      if should_fail {
+        if cli.strict {
+          abort("Strict audit failed: redaction is required")
+        } else {
+          abort(
+            "Audit failed at --fail-on \{fail_on_name(cli.fail_on)} threshold",
+          )
+        }
       }
     }
     "verify" => {
@@ -875,7 +945,7 @@ fn main {
     return
   }
   if all_args.length() == 2 && all_args[1] == "--version" {
-    println("TraceVeil 0.12.0")
+    println("TraceVeil 0.13.0")
     return
   }
   let args = if all_args.length() > 0 { all_args[1:].to_owned() } else { [] }

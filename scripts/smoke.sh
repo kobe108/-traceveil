@@ -40,6 +40,24 @@ moon run cmd/main -- audit examples/sample.har \
   --report "$tmp_dir/sample.audit.sarif"
 
 moon run cmd/main -- audit examples/sample.har \
+  --format json \
+  --fail-on none \
+  --report "$tmp_dir/sample.threshold-pass.json"
+
+if moon run cmd/main -- audit examples/sample.har \
+  --format json \
+  --fail-on high \
+  --report "$tmp_dir/sample.threshold-fail.json" 2>/dev/null
+then
+  echo "Audit --fail-on high accepted a high-severity finding" >&2
+  exit 1
+fi
+if [ ! -f "$tmp_dir/sample.threshold-fail.json" ]; then
+  echo "Audit --fail-on did not write its report before failing" >&2
+  exit 1
+fi
+
+moon run cmd/main -- audit examples/sample.har \
   --format html \
   --max-findings 2 \
   --report "$tmp_dir/sample.audit.html"
@@ -123,7 +141,7 @@ done
 for expected in \
   '"version": "2.1.0"' \
   '"name": "TraceVeil"' \
-  '"semanticVersion": "0.12.0"' \
+  '"semanticVersion": "0.13.0"' \
   '"traceveil/v1":'
 do
   if ! grep -F "$expected" "$tmp_dir/sample.audit.sarif" >/dev/null; then
@@ -172,7 +190,7 @@ then
 fi
 
 for expected in \
-  '"version": "0.12.0"' \
+  '"version": "0.13.0"' \
   '"artifacts": 8' \
   '"findings": 12' \
   '"verified": true' \

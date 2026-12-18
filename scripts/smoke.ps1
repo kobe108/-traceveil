@@ -59,6 +59,28 @@ moon run cmd/main -- audit examples/sample.har `
   --format sarif `
   --report $auditSarif
 
+$thresholdPass = Join-Path $tmpDir "sample.threshold-pass.json"
+moon run cmd/main -- audit examples/sample.har `
+  --format json `
+  --fail-on none `
+  --report $thresholdPass
+if ($LASTEXITCODE -ne 0) {
+  throw "Audit --fail-on none rejected findings"
+}
+
+$thresholdFail = Join-Path $tmpDir "sample.threshold-fail.json"
+$previousErrorAction = $ErrorActionPreference
+$ErrorActionPreference = "Continue"
+moon run cmd/main -- audit examples/sample.har `
+  --format json `
+  --fail-on high `
+  --report $thresholdFail 2>$null | Out-Null
+$thresholdFailCode = $LASTEXITCODE
+$ErrorActionPreference = $previousErrorAction
+if ($thresholdFailCode -eq 0 -or -not (Test-Path -LiteralPath $thresholdFail)) {
+  throw "Audit --fail-on high did not fail after writing its report"
+}
+
 $verificationJson = Join-Path $tmpDir "sample.verification.json"
 moon run cmd/main -- verify (Join-Path $tmpDir "sample.safe.har") `
   --format json `
@@ -209,7 +231,7 @@ $sarif = Get-Content -Raw $auditSarif | ConvertFrom-Json
 if ($sarif.version -ne "2.1.0" -or
     $sarif.runs.Count -ne 1 -or
     $sarif.runs[0].tool.driver.name -ne "TraceVeil" -or
-    $sarif.runs[0].tool.driver.semanticVersion -ne "0.12.0" -or
+    $sarif.runs[0].tool.driver.semanticVersion -ne "0.13.0" -or
     $sarif.runs[0].tool.driver.rules.Count -ne 10 -or
     $sarif.runs[0].results.Count -ne 12 -or
     $sarif.runs[0].properties.clean -ne $false) {
@@ -281,7 +303,7 @@ foreach ($keyedFile in @($keyedSafe, $keyedReport, $keyedReceipt)) {
 $demoManifestPath = Join-Path $demoDir "demo.manifest.json"
 $demoManifest = Get-Content -Raw $demoManifestPath | ConvertFrom-Json
 if ($demoManifest.schema_version -ne 1 -or
-    $demoManifest.tool.version -ne "0.12.0" -or
+    $demoManifest.tool.version -ne "0.13.0" -or
     $demoManifest.inputs.Count -ne 3 -or
     $demoManifest.summary.artifacts -ne 8 -or
     $demoManifest.summary.findings -ne 12 -or

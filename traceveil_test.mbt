@@ -227,6 +227,16 @@ test "json audit output is structured and secret-free" {
 }
 
 ///|
+test "audit severity thresholds count findings at or above a level" {
+  let source =
+    #|{"log":{"entries":[{"request":{"url":"https://api.example.com/?token=threshold-secret","headers":[],"queryString":[],"cookies":[],"headersSize":0,"bodySize":0},"response":{"status":200,"headers":[],"cookies":[],"content":{"mimeType":"application/json","text":"{\"email\":\"threshold@example.com\"}"},"headersSize":0,"bodySize":0},"timings":{},"serverIPAddress":"198.51.100.77"}]}}
+  let result = @traceveil.sanitize_har(source)
+  assert_eq(result.at_or_above_count(@traceveil.High), 1)
+  assert_eq(result.at_or_above_count(@traceveil.Medium), 2)
+  assert_eq(result.at_or_above_count(@traceveil.Low), 3)
+}
+
+///|
 test "sarif audit output is standard secret-free and reviewable" {
   let source =
     #|{"log":{"entries":[{"request":{"url":"https://api.example.com/?token=sarif-query-secret","headers":[{"name":"Authorization","value":"Bearer sarif-header-secret"}],"queryString":[],"cookies":[],"headersSize":0,"bodySize":0},"response":{"status":200,"headers":[],"cookies":[],"content":{"mimeType":"application/json","text":"{\"email\":\"sarif@example.com\"}"},"headersSize":0,"bodySize":0},"timings":{},"serverIPAddress":"198.51.100.42"}]}}
@@ -244,7 +254,7 @@ test "sarif audit output is standard secret-free and reviewable" {
   )
   assert_true(sarif.contains("\"version\": \"2.1.0\""))
   assert_true(sarif.contains("\"name\": \"TraceVeil\""))
-  assert_true(sarif.contains("\"semanticVersion\": \"0.12.0\""))
+  assert_true(sarif.contains("\"semanticVersion\": \"0.13.0\""))
   assert_true(sarif.contains("\"ruleId\": \"traceveil/authorization\""))
   assert_true(sarif.contains("\"ruleId\": \"traceveil/query-secret\""))
   assert_true(sarif.contains("\"level\": \"error\""))

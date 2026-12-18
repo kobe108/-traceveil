@@ -111,6 +111,13 @@ TraceVeil does not attempt to replace those packages. Its contribution is the en
 - Avoid timestamps and machine-specific paths so reviewers can reproduce every digest.
 - Validate all generated files and hashes in both PowerShell and Unix smoke scripts.
 
+### Release engineering and CI thresholds
+
+- Allow `audit --fail-on` to block CI at `none`, `low`, `medium`, `high`, or `any`.
+- Package native Windows and Linux executables with examples and deterministic release metadata.
+- Generate and verify SHA-256 checksums before publishing tag artifacts.
+- Extract each archive and run its standalone `--version` and `demo` commands in CI.
+
 ### HAR regression comparison
 
 - Compare sanitized traces by method, host, and path.
@@ -135,6 +142,7 @@ TraceVeil does not attempt to replace those packages. Its contribution is the en
 - `moon check -d` passes with no warnings.
 - `moon test` passes.
 - `traceveil demo --out-dir <dir>` reproduces every artifact and manifest digest.
+- `audit --fail-on` and native release packaging pass the one-command acceptance gate.
 - A sample HAR containing at least eight categories of sensitive data can be sanitized end to end.
 - The sanitized sample contains none of the original synthetic secrets.
 - The report never repeats the original secret value.

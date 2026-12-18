@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.13.0 - 2026-12-19
+
+- Added `audit --fail-on none|low|medium|high|any` severity gates.
+- Added `RedactionResult::at_or_above_count` for reusable threshold checks.
+- Added Windows and Linux native release packaging scripts with SHA-256 checksums.
+- Added a tag-triggered release workflow that builds archives, verifies standalone demos, and publishes GitHub Releases.
+- Extended acceptance checks to execute the native binary and verify the release archive checksum.
+
 ## 0.12.0 - 2026-12-19
 
 - Added the built-in `demo --out-dir <dir>` command.

@@ -10,6 +10,8 @@ type AuditFormat
 
 type Cli
 
+type FailOn
+
 // Type aliases
 
 // Traits
