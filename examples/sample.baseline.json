@@ -1,0 +1,69 @@
+{
+  "schema_version": 1,
+  "tool": {
+    "name": "TraceVeil",
+    "version": "0.15.0"
+  },
+  "fingerprints": [
+    {
+      "path": "log.entries[0].request.cookies[0].value",
+      "category": "cookie",
+      "replacement": "[REDACTED:cookie:beba6015]"
+    },
+    {
+      "path": "log.entries[0].request.postData.text.email",
+      "category": "email",
+      "replacement": "[REDACTED:email:ff8d9819]"
+    },
+    {
+      "path": "log.entries[0].response.cookies[0].value",
+      "category": "cookie",
+      "replacement": "[REDACTED:cookie:06fe9d5f]"
+    },
+    {
+      "path": "log.entries[0].response.headers[0].value",
+      "category": "cookie",
+      "replacement": "[REDACTED:cookie:ddf31d6a]"
+    },
+    {
+      "path": "log.entries[0].response.content.text.customer.email",
+      "category": "email",
+      "replacement": "[REDACTED:email:ff8d9819]"
+    },
+    {
+      "path": "log.entries[0].serverIPAddress",
+      "category": "server-identifier",
+      "replacement": "[REDACTED:server-identifier:bfeb4c61]"
+    },
+    {
+      "path": "log.entries[0].request.headers[0].value",
+      "category": "authorization",
+      "replacement": "[REDACTED:authorization:2157f8e0]"
+    },
+    {
+      "path": "log.entries[0].response.content.text.api_key",
+      "category": "body-secret",
+      "replacement": "[REDACTED:body-secret:a7dc1386]"
+    },
+    {
+      "path": "log.entries[0].request.postData.text.password",
+      "category": "body-secret",
+      "replacement": "[REDACTED:body-secret:87cbebfe]"
+    },
+    {
+      "path": "log.entries[0].request.queryString[0].value",
+      "category": "query-secret",
+      "replacement": "[REDACTED:query-secret:f0a15e11]"
+    },
+    {
+      "path": "log.entries[0].response.content.text.customer.last_ip",
+      "category": "ip-address",
+      "replacement": "[REDACTED:ip-address:17af1cf3]"
+    },
+    {
+      "path": "log.entries[0].request.url",
+      "category": "query-secret",
+      "replacement": "https://api.example.com/v1/orders?access_token=[REDACTED:query-secret:f0a15e11]&page=2"
+    }
+  ]
+}

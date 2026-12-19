@@ -2,7 +2,7 @@
   "schema_version": 1,
   "tool": {
     "name": "TraceVeil",
-    "version": "0.14.0"
+    "version": "0.15.0"
   },
   "inputs": [
     {
@@ -23,9 +23,10 @@
     "findings": 12,
     "verified": true,
     "marker_mode": "sha256-prefix",
+    "baseline_fingerprints": 12,
     "comparison_entries": 3,
     "comparison_changes": 4,
-    "artifacts": 8
+    "artifacts": 10
   },
   "artifacts": [
     {
@@ -41,32 +42,42 @@
     {
       "name": "sample.receipt.json",
       "role": "receipt",
-      "sha256": "c3a74766b034be797e77db02644955b987908b32a3817cd8d411fb0d1ee3d7d8"
+      "sha256": "d920796f1afceb0d3e863bbd0547e90a4b2f8ce1b40c0ef745bae3c5f2258e43"
     },
     {
       "name": "sample.audit.json",
       "role": "audit-json",
-      "sha256": "ea10c2048123ab751d5c76541be5b01d87267421e72b506c53197da04c42bc5f"
+      "sha256": "a4020e83b880e5ac806b2e158a8fd6cb4cb1929c555d2426ccf0414c9ca91e02"
     },
     {
       "name": "sample.audit.sarif",
       "role": "audit-sarif",
-      "sha256": "0a421b9c2c1b18fa6b506ab2d33150ccf104c698ffe9a4d4b792189af5729e44"
+      "sha256": "1fd8612306ef7a37765bccabf8160febf8b1fa0364a165da6186f3b47093ffe1"
+    },
+    {
+      "name": "sample.baseline.json",
+      "role": "audit-baseline",
+      "sha256": "1c0660d545d845aa7adfd6bfb7c84cf611da9ff63ee97df7602fa5bbe94e9d70"
+    },
+    {
+      "name": "sample.baseline.sarif",
+      "role": "baselined-audit-sarif",
+      "sha256": "c06ffd49b01748c90fd79a461d37ee28cc1734690925362cbb1d438930c32e8c"
     },
     {
       "name": "sample.verification.sarif",
       "role": "verification-sarif",
-      "sha256": "44df77d1b58e362d6a60f2d78709be207089e8482b53d4d956f0e239b62b4631"
+      "sha256": "6d94b06aa54b9f8d2f3b355afe090512238b030850cc41c75ed6721255441e51"
     },
     {
       "name": "compare.report.json",
       "role": "comparison-json",
-      "sha256": "307de23712770e88031a78f2fa80ef2fad184d0158c3ecd3d47d8f358eaf55d9"
+      "sha256": "4156e41c823c9d9be6bf3fd24493aa734eaa0e4b108d7952c36a7bc741739e66"
     },
     {
       "name": "compare.report.html",
       "role": "comparison-html",
-      "sha256": "85ec56810def59f4b58dc77dbb9f91066afd07d64a2bcb16054d96c69a1fd7ec"
+      "sha256": "f1523af6b619b87068bf080cac2efbd93a6903a55247c35f2b8d6d883278f65e"
     }
   ]
 }

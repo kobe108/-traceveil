@@ -237,6 +237,38 @@ test "audit severity thresholds count findings at or above a level" {
 }
 
 ///|
+test "audit baseline suppresses exact findings and detects changed values" {
+  let source =
+    #|{"log":{"entries":[{"request":{"url":"https://api.example.com/?token=baseline-secret-one","headers":[],"queryString":[],"cookies":[],"headersSize":0,"bodySize":0},"response":{"status":200,"headers":[],"cookies":[],"content":{"mimeType":"text/plain","text":""},"headersSize":0,"bodySize":0},"timings":{}}]}}
+  let changed =
+    #|{"log":{"entries":[{"request":{"url":"https://api.example.com/?token=baseline-secret-two","headers":[],"queryString":[],"cookies":[],"headersSize":0,"bodySize":0},"response":{"status":200,"headers":[],"cookies":[],"content":{"mimeType":"text/plain","text":""},"headersSize":0,"bodySize":0},"timings":{}}]}}
+  let first = @traceveil.sanitize_har(source)
+  let baseline = @traceveil.AuditBaseline::from_result(first)
+  assert_eq(baseline.count(), 1)
+  let parsed = @traceveil.parse_audit_baseline(baseline.json())
+  assert_eq(parsed.count(), 1)
+  assert_eq(parsed.suppressed_count(first), 1)
+  assert_eq(parsed.new_finding_count(first), 0)
+  assert_eq(parsed.new_at_or_above_count(first, @traceveil.High), 0)
+
+  let second = @traceveil.sanitize_har(changed)
+  assert_eq(parsed.suppressed_count(second), 0)
+  assert_eq(parsed.new_finding_count(second), 1)
+  assert_true(
+    first.audit_json_with_baseline(parsed).contains("\"new_findings\": 0"),
+  )
+  assert_true(
+    first
+    .sarif_json_with_baseline(parsed)
+    .contains("\"baselineState\": \"unchanged\""),
+  )
+  assert_true(
+    second.audit_json_with_baseline(parsed).contains("\"new_findings\": 1"),
+  )
+  assert_false(baseline.json().contains("baseline-secret-one"))
+}
+
+///|
 test "sarif audit output is standard secret-free and reviewable" {
   let source =
     #|{"log":{"entries":[{"request":{"url":"https://api.example.com/?token=sarif-query-secret","headers":[{"name":"Authorization","value":"Bearer sarif-header-secret"}],"queryString":[],"cookies":[],"headersSize":0,"bodySize":0},"response":{"status":200,"headers":[],"cookies":[],"content":{"mimeType":"application/json","text":"{\"email\":\"sarif@example.com\"}"},"headersSize":0,"bodySize":0},"timings":{},"serverIPAddress":"198.51.100.42"}]}}
@@ -254,7 +286,7 @@ test "sarif audit output is standard secret-free and reviewable" {
   )
   assert_true(sarif.contains("\"version\": \"2.1.0\""))
   assert_true(sarif.contains("\"name\": \"TraceVeil\""))
-  assert_true(sarif.contains("\"semanticVersion\": \"0.14.0\""))
+  assert_true(sarif.contains("\"semanticVersion\": \"0.15.0\""))
   assert_true(sarif.contains("\"ruleId\": \"traceveil/authorization\""))
   assert_true(sarif.contains("\"ruleId\": \"traceveil/query-secret\""))
   assert_true(sarif.contains("\"level\": \"error\""))

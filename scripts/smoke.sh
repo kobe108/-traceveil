@@ -65,6 +65,54 @@ if [ ! -f "$tmp_dir/sample.threshold-fail.json" ]; then
   exit 1
 fi
 
+baseline_path="$tmp_dir/sample.baseline.json"
+moon run cmd/main -- audit examples/sample.har \
+  --format json \
+  --write-baseline "$baseline_path" \
+  --report "$tmp_dir/sample.baseline-audit.json"
+if [ "$(grep -c '"replacement":' "$baseline_path")" -ne 12 ]; then
+  echo "Audit baseline fingerprint count is invalid" >&2
+  exit 1
+fi
+
+baseline_sarif="$tmp_dir/sample.baseline.sarif"
+moon run cmd/main -- audit examples/sample.har \
+  --format sarif \
+  --baseline "$baseline_path" \
+  --strict \
+  --report "$baseline_sarif"
+for expected in \
+  '"baselineApplied": true' \
+  '"suppressed": 12' \
+  '"newFindings": 0' \
+  '"baselineState": "unchanged"' \
+  '"suppressions": ['
+do
+  if ! grep -F "$expected" "$baseline_sarif" >/dev/null; then
+    echo "SARIF baseline metadata is invalid: $expected" >&2
+    exit 1
+  fi
+done
+
+changed_har="$tmp_dir/sample.changed.har"
+sed 's/tok_live_demo_123/tok_live_demo_changed_999/g' examples/sample.har > "$changed_har"
+changed_baseline="$tmp_dir/sample.changed.baseline.json"
+if moon run cmd/main -- audit "$changed_har" \
+  --format json \
+  --baseline "$baseline_path" \
+  --strict \
+  --report "$changed_baseline" 2>/dev/null
+then
+  echo "Baseline failed to detect changed credential values" >&2
+  exit 1
+fi
+if ! grep -F '"suppressed": 10' "$changed_baseline" >/dev/null ||
+  ! grep -F '"new_findings": 2' "$changed_baseline" >/dev/null
+then
+  echo "Changed-value baseline summary is invalid" >&2
+  exit 1
+fi
+
 moon run cmd/main -- audit examples/sample.har \
   --format html \
   --max-findings 2 \
@@ -127,10 +175,15 @@ do
     "$demo_dir/sample.report.md" \
     "$demo_dir/sample.receipt.json" \
     "$demo_dir/sample.audit.sarif" \
+    "$demo_dir/sample.baseline.json" \
+    "$demo_dir/sample.baseline.sarif" \
     "$bundle_output/sample.safe.har" \
     "$bundle_output/sample.report.md" \
     "$bundle_output/sample.receipt.json" \
-    "$bundle_output/sample.audit.sarif"
+    "$bundle_output/sample.audit.sarif" \
+    "$baseline_path" \
+    "$tmp_dir/sample.baseline-audit.json" \
+    "$baseline_sarif"
   then
     echo "Sensitive sample value remained after redaction: $forbidden" >&2
     exit 1
@@ -153,7 +206,7 @@ done
 for expected in \
   '"version": "2.1.0"' \
   '"name": "TraceVeil"' \
-  '"semanticVersion": "0.14.0"' \
+  '"semanticVersion": "0.15.0"' \
   '"traceveil/v1":'
 do
   if ! grep -F "$expected" "$tmp_dir/sample.audit.sarif" >/dev/null; then
@@ -202,10 +255,11 @@ then
 fi
 
 for expected in \
-  '"version": "0.14.0"' \
-  '"artifacts": 8' \
+  '"version": "0.15.0"' \
+  '"artifacts": 10' \
   '"findings": 12' \
   '"verified": true' \
+  '"baseline_fingerprints": 12' \
   '"comparison_changes": 4'
 do
   if ! grep -F "$expected" "$demo_dir/demo.manifest.json" >/dev/null; then
@@ -219,6 +273,8 @@ for required in \
   sample.receipt.json \
   sample.audit.json \
   sample.audit.sarif \
+  sample.baseline.json \
+  sample.baseline.sarif \
   sample.verification.sarif \
   compare.report.json \
   compare.report.html
@@ -230,7 +286,7 @@ do
 done
 
 for expected in \
-  '"version": "0.14.0"' \
+  '"version": "0.15.0"' \
   '"files": 2' \
   '"entries": 4' \
   '"findings": 20' \

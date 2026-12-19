@@ -12,6 +12,8 @@ pub fn default_options() -> RedactionOptions
 
 pub fn describe_sensitive_key(String, options? : RedactionOptions) -> FindingKind?
 
+pub fn parse_audit_baseline(String) -> AuditBaseline raise
+
 pub fn parse_rule_config(String) -> RuleConfig raise
 
 pub fn sanitize_har(String, source_name? : String, options? : RedactionOptions, selection? : TraceSelection) -> RedactionResult raise
@@ -27,6 +29,23 @@ pub fn verify_har(String, source_name? : String, options? : RedactionOptions, se
 // Errors
 
 // Types and methods
+pub struct AuditBaseline {
+  entries : Array[BaselineEntry]
+}
+pub fn AuditBaseline::count(Self) -> Int32
+pub fn AuditBaseline::from_result(RedactionResult) -> Self
+pub fn AuditBaseline::is_suppressed(Self, Finding) -> Bool
+pub fn AuditBaseline::json(Self) -> String
+pub fn AuditBaseline::new_at_or_above_count(Self, RedactionResult, Severity) -> Int32
+pub fn AuditBaseline::new_finding_count(Self, RedactionResult) -> Int32
+pub fn AuditBaseline::suppressed_count(Self, RedactionResult) -> Int32
+
+pub struct BaselineEntry {
+  path : String
+  category : String
+  replacement : String
+}
+
 #derive(Eq)
 pub(all) enum BodyPolicy {
   Redact
@@ -116,6 +135,7 @@ pub struct RedactionResult {
 pub fn RedactionResult::at_or_above_count(Self, Severity) -> Int32
 pub fn RedactionResult::audit_html(Self, max_findings? : Int32) -> String
 pub fn RedactionResult::audit_json(Self) -> String
+pub fn RedactionResult::audit_json_with_baseline(Self, AuditBaseline) -> String
 pub fn RedactionResult::entry_count(Self) -> Int32
 pub fn RedactionResult::findings(Self) -> Array[Finding]
 pub fn RedactionResult::fingerprint_length(Self) -> Int32
@@ -130,6 +150,7 @@ pub fn RedactionResult::report(Self) -> String
 pub fn RedactionResult::sanitized_har(Self) -> String
 pub fn RedactionResult::sanitized_json(Self) -> @json.Json
 pub fn RedactionResult::sarif_json(Self) -> String
+pub fn RedactionResult::sarif_json_with_baseline(Self, AuditBaseline) -> String
 pub fn RedactionResult::selection(Self) -> TraceSelection
 pub fn RedactionResult::source_name(Self) -> String
 pub fn RedactionResult::source_sha256(Self) -> String

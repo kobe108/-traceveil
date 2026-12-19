@@ -80,11 +80,11 @@ The Release workflow builds standalone Linux and Windows archives on every `v*` 
 Local packaging uses the same scripts as CI:
 
 ```powershell
-powershell -NoProfile -ExecutionPolicy Bypass -File scripts\package-release.ps1 -Version 0.14.0
+powershell -NoProfile -ExecutionPolicy Bypass -File scripts\package-release.ps1 -Version 0.15.0
 ```
 
 ```bash
-sh scripts/package-release.sh 0.14.0 dist
+sh scripts/package-release.sh 0.15.0 dist
 ```
 
 The workflow extracts the archive in a clean directory, verifies its checksum and version, and runs `demo` from the packaged standalone binary.
@@ -180,6 +180,29 @@ moon run cmd/main -- audit trace.har \
 ```
 
 Supported values are `none`, `low`, `medium`, `high`, and `any`. `--strict` remains equivalent to failing on `any`; it cannot be combined with `--fail-on`.
+
+### Accept known findings with a baseline
+
+Save the current, reviewed findings as a deterministic baseline:
+
+```bash
+moon run cmd/main -- audit trace.har \
+  --format json \
+  --write-baseline trace.baseline.json \
+  --report audit.json
+```
+
+Later audits can fail only for new findings:
+
+```bash
+moon run cmd/main -- audit trace.har \
+  --format sarif \
+  --baseline trace.baseline.json \
+  --strict \
+  --report audit.sarif
+```
+
+Baseline entries store only the HAR path, category, and safe replacement marker, never original values. A changed value at the same path produces a different marker and is treated as a new finding. `--baseline` requires JSON or SARIF output; both include suppressed and new-finding totals, while SARIF adds standard `suppressions` and `baselineState` fields. `--strict` and `--fail-on` count only unsuppressed findings.
 
 ### Select one page or entry
 
@@ -318,7 +341,7 @@ The schema includes:
   "schema_version": 1,
   "tool": {
     "name": "TraceVeil",
-    "version": "0.14.0"
+    "version": "0.15.0"
   },
   "source": "trace.har",
   "selection": "all",
@@ -495,14 +518,15 @@ The current implementation includes:
 - baseline/candidate HAR regression comparison
 - deterministic redaction receipts with SHA-256 digests
 - optional HMAC-SHA256 keyed fingerprints with key-free receipts and reports
-- a deterministic one-command demo with digest-verified artifacts
+- a deterministic one-command demo with digest-verified artifacts, including baseline suppression
 - graded CI audit thresholds through `--fail-on`
 - cross-platform native release archives built from tagged commits
 - atomic multi-HAR bundles with deterministic per-file manifests
+- reviewable CI baselines with safe markers and SARIF suppressions
 - automated tests covering the main redaction paths
 - a checked-in end-to-end HAR example and report
 
-The `0.14.0` release adds atomic multi-HAR directory bundles with per-file reports, receipts, SARIF, digests, and failure isolation. The next steps are tracked in [docs/PROPOSAL.md](docs/PROPOSAL.md).
+The `0.15.0` release adds deterministic audit baselines, SARIF suppressions, changed-value detection, and baseline-aware CI gates. The next steps are tracked in [docs/PROPOSAL.md](docs/PROPOSAL.md).
 
 ## Development
 

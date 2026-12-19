@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.15.0 - 2026-12-19
+
+- Added deterministic audit baseline creation with `--write-baseline`.
+- Added baseline-aware `--baseline` filtering for JSON and SARIF audits.
+- Added SARIF `suppressions`, `baselineState`, and run-level baseline totals.
+- Made `--strict` and `--fail-on` ignore accepted baseline findings while still detecting changed values.
+- Added baseline artifacts to the reproducible demo and CLI smoke suite.
+
 ## 0.14.0 - 2026-12-19
 
 - Added `bundle <input-dir> --out-dir <dir>` for deterministic multi-HAR processing.

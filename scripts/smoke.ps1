@@ -81,6 +81,65 @@ if ($thresholdFailCode -eq 0 -or -not (Test-Path -LiteralPath $thresholdFail)) {
   throw "Audit --fail-on high did not fail after writing its report"
 }
 
+$baselinePath = Join-Path $tmpDir "sample.baseline.json"
+$baselineAudit = Join-Path $tmpDir "sample.baseline-audit.json"
+moon run cmd/main -- audit examples/sample.har `
+  --format json `
+  --write-baseline $baselinePath `
+  --report $baselineAudit
+if ($LASTEXITCODE -ne 0) {
+  throw "Audit failed to write a baseline"
+}
+$baselineData = Get-Content -Raw $baselinePath | ConvertFrom-Json
+if ($baselineData.schema_version -ne 1 -or
+    $baselineData.tool.version -ne "0.15.0" -or
+    $baselineData.fingerprints.Count -ne 12) {
+  throw "Audit baseline document is invalid"
+}
+
+$baselineSarif = Join-Path $tmpDir "sample.baseline.sarif"
+moon run cmd/main -- audit examples/sample.har `
+  --format sarif `
+  --baseline $baselinePath `
+  --strict `
+  --report $baselineSarif
+if ($LASTEXITCODE -ne 0) {
+  throw "Baseline did not suppress existing findings"
+}
+$baselineSarifData = Get-Content -Raw $baselineSarif | ConvertFrom-Json
+if ($baselineSarifData.runs[0].properties.baselineApplied -ne $true -or
+    $baselineSarifData.runs[0].properties.suppressed -ne 12 -or
+    $baselineSarifData.runs[0].properties.newFindings -ne 0 -or
+    $baselineSarifData.runs[0].results[0].baselineState -ne "unchanged" -or
+    $baselineSarifData.runs[0].results[0].suppressions.Count -ne 1) {
+  throw "SARIF baseline suppression metadata is invalid"
+}
+
+$changedHar = Join-Path $tmpDir "sample.changed.har"
+$sampleText = Get-Content -Raw "examples/sample.har"
+[IO.File]::WriteAllText(
+  $changedHar,
+  $sampleText.Replace("tok_live_demo_123", "tok_live_demo_changed_999")
+)
+$changedBaseline = Join-Path $tmpDir "sample.changed.baseline.json"
+$previousErrorAction = $ErrorActionPreference
+$ErrorActionPreference = "Continue"
+moon run cmd/main -- audit $changedHar `
+  --format json `
+  --baseline $baselinePath `
+  --strict `
+  --report $changedBaseline 2>$null | Out-Null
+$changedBaselineCode = $LASTEXITCODE
+$ErrorActionPreference = $previousErrorAction
+if ($changedBaselineCode -eq 0 -or -not (Test-Path -LiteralPath $changedBaseline)) {
+  throw "Baseline failed to detect changed credential values"
+}
+$changedBaselineData = Get-Content -Raw $changedBaseline | ConvertFrom-Json
+if ($changedBaselineData.summary.suppressed -ne 10 -or
+    $changedBaselineData.summary.new_findings -ne 2) {
+  throw "Changed-value baseline summary is invalid"
+}
+
 $verificationJson = Join-Path $tmpDir "sample.verification.json"
 moon run cmd/main -- verify (Join-Path $tmpDir "sample.safe.har") `
   --format json `
@@ -175,10 +234,15 @@ $files = @(
   (Join-Path $demoDir "sample.report.md"),
   (Join-Path $demoDir "sample.receipt.json"),
   (Join-Path $demoDir "sample.audit.sarif"),
+  (Join-Path $demoDir "sample.baseline.json"),
+  (Join-Path $demoDir "sample.baseline.sarif"),
   (Join-Path $bundleOutput "sample.safe.har"),
   (Join-Path $bundleOutput "sample.report.md"),
   (Join-Path $bundleOutput "sample.receipt.json"),
-  (Join-Path $bundleOutput "sample.audit.sarif")
+  (Join-Path $bundleOutput "sample.audit.sarif"),
+  $baselinePath,
+  $baselineAudit,
+  $baselineSarif
 )
 
 foreach ($value in $forbidden) {
@@ -245,7 +309,7 @@ $sarif = Get-Content -Raw $auditSarif | ConvertFrom-Json
 if ($sarif.version -ne "2.1.0" -or
     $sarif.runs.Count -ne 1 -or
     $sarif.runs[0].tool.driver.name -ne "TraceVeil" -or
-    $sarif.runs[0].tool.driver.semanticVersion -ne "0.14.0" -or
+    $sarif.runs[0].tool.driver.semanticVersion -ne "0.15.0" -or
     $sarif.runs[0].tool.driver.rules.Count -ne 10 -or
     $sarif.runs[0].results.Count -ne 12 -or
     $sarif.runs[0].properties.clean -ne $false) {
@@ -317,11 +381,12 @@ foreach ($keyedFile in @($keyedSafe, $keyedReport, $keyedReceipt)) {
 $demoManifestPath = Join-Path $demoDir "demo.manifest.json"
 $demoManifest = Get-Content -Raw $demoManifestPath | ConvertFrom-Json
 if ($demoManifest.schema_version -ne 1 -or
-    $demoManifest.tool.version -ne "0.14.0" -or
+    $demoManifest.tool.version -ne "0.15.0" -or
     $demoManifest.inputs.Count -ne 3 -or
-    $demoManifest.summary.artifacts -ne 8 -or
+    $demoManifest.summary.artifacts -ne 10 -or
     $demoManifest.summary.findings -ne 12 -or
     $demoManifest.summary.verified -ne $true -or
+    $demoManifest.summary.baseline_fingerprints -ne 12 -or
     $demoManifest.summary.comparison_changes -ne 4) {
   throw "Demo manifest summary is invalid"
 }
@@ -339,7 +404,7 @@ foreach ($artifact in $demoManifest.artifacts) {
 $bundleManifestPath = Join-Path $bundleOutput "bundle.manifest.json"
 $bundleManifest = Get-Content -Raw $bundleManifestPath | ConvertFrom-Json
 if ($bundleManifest.schema_version -ne 1 -or
-    $bundleManifest.tool.version -ne "0.14.0" -or
+    $bundleManifest.tool.version -ne "0.15.0" -or
     $bundleManifest.summary.files -ne 2 -or
     $bundleManifest.summary.entries -ne 4 -or
     $bundleManifest.summary.findings -ne 20 -or

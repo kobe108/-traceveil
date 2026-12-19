@@ -6,8 +6,8 @@
       "tool": {
         "driver": {
           "name": "TraceVeil",
-          "version": "0.14.0",
-          "semanticVersion": "0.14.0",
+          "version": "0.15.0",
+          "semanticVersion": "0.15.0",
           "informationUri": "https://github.com/kobe108/-traceveil",
           "rules": [
             {
@@ -193,7 +193,8 @@
             "category": "query-secret",
             "severity": "high",
             "harPath": "log.entries[0].request.url",
-            "replacement": "https://api.example.com/v1/orders?access_token=[REDACTED:query-secret:f0a15e11]&page=2"
+            "replacement": "https://api.example.com/v1/orders?access_token=[REDACTED:query-secret:f0a15e11]&page=2",
+            "suppressed": false
           }
         },
         {
@@ -230,7 +231,8 @@
             "category": "cookie",
             "severity": "high",
             "harPath": "log.entries[0].request.cookies[0].value",
-            "replacement": "[REDACTED:cookie:beba6015]"
+            "replacement": "[REDACTED:cookie:beba6015]",
+            "suppressed": false
           }
         },
         {
@@ -267,7 +269,8 @@
             "category": "authorization",
             "severity": "high",
             "harPath": "log.entries[0].request.headers[0].value",
-            "replacement": "[REDACTED:authorization:2157f8e0]"
+            "replacement": "[REDACTED:authorization:2157f8e0]",
+            "suppressed": false
           }
         },
         {
@@ -304,7 +307,8 @@
             "category": "query-secret",
             "severity": "high",
             "harPath": "log.entries[0].request.queryString[0].value",
-            "replacement": "[REDACTED:query-secret:f0a15e11]"
+            "replacement": "[REDACTED:query-secret:f0a15e11]",
+            "suppressed": false
           }
         },
         {
@@ -341,7 +345,8 @@
             "category": "email",
             "severity": "medium",
             "harPath": "log.entries[0].request.postData.text.email",
-            "replacement": "[REDACTED:email:ff8d9819]"
+            "replacement": "[REDACTED:email:ff8d9819]",
+            "suppressed": false
           }
         },
         {
@@ -378,7 +383,8 @@
             "category": "body-secret",
             "severity": "high",
             "harPath": "log.entries[0].request.postData.text.password",
-            "replacement": "[REDACTED:body-secret:87cbebfe]"
+            "replacement": "[REDACTED:body-secret:87cbebfe]",
+            "suppressed": false
           }
         },
         {
@@ -415,7 +421,8 @@
             "category": "cookie",
             "severity": "high",
             "harPath": "log.entries[0].response.cookies[0].value",
-            "replacement": "[REDACTED:cookie:06fe9d5f]"
+            "replacement": "[REDACTED:cookie:06fe9d5f]",
+            "suppressed": false
           }
         },
         {
@@ -452,7 +459,8 @@
             "category": "cookie",
             "severity": "high",
             "harPath": "log.entries[0].response.headers[0].value",
-            "replacement": "[REDACTED:cookie:ddf31d6a]"
+            "replacement": "[REDACTED:cookie:ddf31d6a]",
+            "suppressed": false
           }
         },
         {
@@ -489,7 +497,8 @@
             "category": "email",
             "severity": "medium",
             "harPath": "log.entries[0].response.content.text.customer.email",
-            "replacement": "[REDACTED:email:ff8d9819]"
+            "replacement": "[REDACTED:email:ff8d9819]",
+            "suppressed": false
           }
         },
         {
@@ -526,7 +535,8 @@
             "category": "ip-address",
             "severity": "medium",
             "harPath": "log.entries[0].response.content.text.customer.last_ip",
-            "replacement": "[REDACTED:ip-address:17af1cf3]"
+            "replacement": "[REDACTED:ip-address:17af1cf3]",
+            "suppressed": false
           }
         },
         {
@@ -563,7 +573,8 @@
             "category": "body-secret",
             "severity": "high",
             "harPath": "log.entries[0].response.content.text.api_key",
-            "replacement": "[REDACTED:body-secret:a7dc1386]"
+            "replacement": "[REDACTED:body-secret:a7dc1386]",
+            "suppressed": false
           }
         },
         {
@@ -600,7 +611,8 @@
             "category": "server-identifier",
             "severity": "low",
             "harPath": "log.entries[0].serverIPAddress",
-            "replacement": "[REDACTED:server-identifier:bfeb4c61]"
+            "replacement": "[REDACTED:server-identifier:bfeb4c61]",
+            "suppressed": false
           }
         }
       ],
@@ -610,7 +622,10 @@
         "selection": "all",
         "entries": 1,
         "findings": 12,
-        "clean": false
+        "clean": false,
+        "baselineApplied": false,
+        "suppressed": 0,
+        "newFindings": 12
       }
     }
   ]

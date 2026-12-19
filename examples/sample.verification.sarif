@@ -6,8 +6,8 @@
       "tool": {
         "driver": {
           "name": "TraceVeil",
-          "version": "0.14.0",
-          "semanticVersion": "0.14.0",
+          "version": "0.15.0",
+          "semanticVersion": "0.15.0",
           "informationUri": "https://github.com/kobe108/-traceveil",
           "rules": [
             {
@@ -165,7 +165,10 @@
         "selection": "all",
         "entries": 1,
         "findings": 0,
-        "clean": true
+        "clean": true,
+        "baselineApplied": false,
+        "suppressed": 0,
+        "newFindings": 0
       }
     }
   ]

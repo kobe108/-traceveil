@@ -8,6 +8,7 @@ fn help_text() -> String {
   "                           [--page <id> | --entry <index>]\n" +
   "                           [--strict | --fail-on none|high|medium|low|any]\n" +
   "                           [--key-env <ENV_VAR>]\n" +
+  "                           [--baseline <file.json>] [--write-baseline <file.json>]\n" +
   "  traceveil redact <input.har> --out <safe.har> [--report <path.md>]\n" +
   "                          [--config <rules.json>] [--body redact|drop|keep]\n" +
   "                          [--page <id> | --entry <index>] [--receipt <path.json>]\n" +
@@ -29,6 +30,9 @@ fn help_text() -> String {
   "  keep    Keep body text, but still sanitize explicit credential fields\n\n" +
   "Keyed fingerprints:\n" +
   "  --key-env NAME  Read an HMAC-SHA256 key (16+ characters) from an environment variable\n\n" +
+  "Baselines:\n" +
+  "  --write-baseline PATH  Save accepted finding fingerprints from an audit\n" +
+  "  --baseline PATH        Suppress accepted findings and gate only on new findings\n\n" +
   "Demo:\n" +
   "  demo    Write a deterministic end-to-end privacy workflow showcase\n\n" +
   "Exit behavior:\n" +
@@ -45,6 +49,8 @@ struct Cli {
   mut receipt_path : String?
   mut config_path : String?
   mut key_env : String?
+  mut baseline_path : String?
+  mut write_baseline_path : String?
   mut body_policy : @traceveil.BodyPolicy
   mut body_explicit : Bool
   mut audit_format : AuditFormat
@@ -228,6 +234,8 @@ fn parse_cli(args : Array[String]) -> Cli raise {
     receipt_path: None,
     config_path: None,
     key_env: None,
+    baseline_path: None,
+    write_baseline_path: None,
     body_policy: @traceveil.Redact,
     body_explicit: false,
     audit_format: Text,
@@ -280,6 +288,20 @@ fn parse_cli(args : Array[String]) -> Cli raise {
           fail("--key-env requires a non-empty environment variable name")
         }
         cli.key_env = Some(args[index + 1])
+        index += 2
+      }
+      "--baseline" => {
+        if index + 1 >= args.length() {
+          fail("Missing path after --baseline")
+        }
+        cli.baseline_path = Some(args[index + 1])
+        index += 2
+      }
+      "--write-baseline" => {
+        if index + 1 >= args.length() {
+          fail("Missing path after --write-baseline")
+        }
+        cli.write_baseline_path = Some(args[index + 1])
         index += 2
       }
       "--body" => {
@@ -436,6 +458,25 @@ fn parse_cli(args : Array[String]) -> Cli raise {
       fail("--strict and --fail-on cannot be used together")
     }
   }
+  match cli.baseline_path {
+    Some(_) => {
+      if command != "audit" {
+        fail("--baseline is only available for the audit command")
+      }
+      match cli.audit_format {
+        Json | Sarif => ()
+        _ => fail("--baseline requires --format json or --format sarif")
+      }
+    }
+    None => ()
+  }
+  match cli.write_baseline_path {
+    Some(_) =>
+      if command != "audit" {
+        fail("--write-baseline is only available for the audit command")
+      }
+    None => ()
+  }
   cli
 }
 
@@ -497,6 +538,7 @@ fn demo_manifest_json(
   result : @traceveil.RedactionResult,
   comparison_entries : Int32,
   comparison_changes : Int32,
+  baseline_fingerprints : Int32,
   artifacts : Array[Json],
 ) -> String {
   let inputs = [
@@ -506,12 +548,16 @@ fn demo_manifest_json(
   ]
   let tool = Map([])
   tool.set("name", Json::string("TraceVeil"))
-  tool.set("version", Json::string("0.14.0"))
+  tool.set("version", Json::string("0.15.0"))
   let summary = Map([])
   summary.set("entries", Json::number(result.entry_count().to_double()))
   summary.set("findings", Json::number(result.redaction_count().to_double()))
   summary.set("verified", Json::boolean(true))
   summary.set("marker_mode", Json::string(result.marker_mode().to_string()))
+  summary.set(
+    "baseline_fingerprints",
+    Json::number(baseline_fingerprints.to_double()),
+  )
   summary.set(
     "comparison_entries",
     Json::number(comparison_entries.to_double()),
@@ -731,7 +777,7 @@ fn bundle_manifest_json(
   }
   let tool = Map([])
   tool.set("name", Json::string("TraceVeil"))
-  tool.set("version", Json::string("0.14.0"))
+  tool.set("version", Json::string("0.15.0"))
   let summary = Map([])
   summary.set("files", Json::number(items.length().to_double()))
   summary.set("entries", Json::number(entries.to_double()))
@@ -917,6 +963,9 @@ fn process_demo(output_dir : String) -> Unit {
   )
   let audit_json = result.audit_json()
   let audit_sarif = result.sarif_json()
+  let audit_baseline = @traceveil.AuditBaseline::from_result(result)
+  let baseline_json = audit_baseline.json()
+  let baselined_sarif = result.sarif_json_with_baseline(audit_baseline)
   let verification_sarif = verification.sarif_json()
   let comparison_json = comparison.json()
   let comparison_html = comparison.html(max_changes=4)
@@ -926,6 +975,12 @@ fn process_demo(output_dir : String) -> Unit {
     demo_artifact_record("sample.receipt.json", "receipt", receipt),
     demo_artifact_record("sample.audit.json", "audit-json", audit_json),
     demo_artifact_record("sample.audit.sarif", "audit-sarif", audit_sarif),
+    demo_artifact_record(
+      "sample.baseline.json", "audit-baseline", baseline_json,
+    ),
+    demo_artifact_record(
+      "sample.baseline.sarif", "baselined-audit-sarif", baselined_sarif,
+    ),
     demo_artifact_record(
       "sample.verification.sarif", "verification-sarif", verification_sarif,
     ),
@@ -943,6 +998,7 @@ fn process_demo(output_dir : String) -> Unit {
     result,
     comparison.baseline_entries(),
     comparison.change_count(),
+    audit_baseline.count(),
     artifacts,
   )
   ensure_output_directory(output_dir)
@@ -970,6 +1026,16 @@ fn process_demo(output_dir : String) -> Unit {
     join_output_path(output_dir, "sample.audit.sarif"),
     audit_sarif,
     "demo audit SARIF",
+  )
+  write_text(
+    join_output_path(output_dir, "sample.baseline.json"),
+    baseline_json,
+    "demo audit baseline",
+  )
+  write_text(
+    join_output_path(output_dir, "sample.baseline.sarif"),
+    baselined_sarif,
+    "demo baselined audit SARIF",
   )
   write_text(
     join_output_path(output_dir, "sample.verification.sarif"),
@@ -1091,11 +1157,26 @@ fn process(cli : Cli) -> Unit {
     Failure(message) => abort(message)
     _ => abort("Input is not valid HAR 1.2 JSON: \{cli.input}")
   }
+  let baseline = match cli.baseline_path {
+    Some(path) => {
+      let baseline_source = read_text(path, "audit baseline")
+      Some(
+        @traceveil.parse_audit_baseline(baseline_source) catch {
+          Failure(message) => abort(message)
+          _ => abort("Invalid TraceVeil baseline: \{path}")
+        },
+      )
+    }
+    None => None
+  }
   match cli.command {
     "audit" => {
       match cli.audit_format {
         Json => {
-          let output = result.audit_json()
+          let output = match baseline {
+            Some(baseline) => result.audit_json_with_baseline(baseline)
+            None => result.audit_json()
+          }
           match cli.report_path {
             Some(path) => {
               write_text(path, output, "JSON audit report")
@@ -1115,7 +1196,10 @@ fn process(cli : Cli) -> Unit {
           }
         }
         Sarif => {
-          let output = result.sarif_json()
+          let output = match baseline {
+            Some(baseline) => result.sarif_json_with_baseline(baseline)
+            None => result.sarif_json()
+          }
           match cli.report_path {
             Some(path) => {
               write_text(path, output, "SARIF audit report")
@@ -1138,15 +1222,55 @@ fn process(cli : Cli) -> Unit {
           println("Selection: \{selection.description()}")
         }
       }
+      match baseline {
+        Some(baseline) => {
+          let suppressed = baseline.suppressed_count(result)
+          let new_findings = baseline.new_finding_count(result)
+          println(
+            "Baseline: suppressed \{suppressed}; new findings: \{new_findings}.",
+          )
+        }
+        None => ()
+      }
+      match cli.write_baseline_path {
+        Some(path) => {
+          let snapshot = @traceveil.AuditBaseline::from_result(result)
+          write_text(path, snapshot.json(), "audit baseline")
+          println(
+            "Baseline written to \{path} (\{snapshot.count()} fingerprints).",
+          )
+        }
+        None => ()
+      }
       let should_fail = if cli.strict {
-        result.redaction_count() > 0
+        match baseline {
+          Some(baseline) => baseline.new_finding_count(result) > 0
+          None => result.redaction_count() > 0
+        }
       } else {
         match cli.fail_on {
           Never => false
-          Any => result.redaction_count() > 0
-          High => result.at_or_above_count(High) > 0
-          Medium => result.at_or_above_count(Medium) > 0
-          Low => result.at_or_above_count(Low) > 0
+          Any =>
+            match baseline {
+              Some(baseline) => baseline.new_finding_count(result) > 0
+              None => result.redaction_count() > 0
+            }
+          High =>
+            match baseline {
+              Some(baseline) => baseline.new_at_or_above_count(result, High) > 0
+              None => result.at_or_above_count(High) > 0
+            }
+          Medium =>
+            match baseline {
+              Some(baseline) =>
+                baseline.new_at_or_above_count(result, Medium) > 0
+              None => result.at_or_above_count(Medium) > 0
+            }
+          Low =>
+            match baseline {
+              Some(baseline) => baseline.new_at_or_above_count(result, Low) > 0
+              None => result.at_or_above_count(Low) > 0
+            }
         }
       }
       if should_fail {
@@ -1256,7 +1380,7 @@ fn main {
     return
   }
   if all_args.length() == 2 && all_args[1] == "--version" {
-    println("TraceVeil 0.14.0")
+    println("TraceVeil 0.15.0")
     return
   }
   let args = if all_args.length() > 0 { all_args[1:].to_owned() } else { [] }

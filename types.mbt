@@ -290,19 +290,45 @@ pub fn RedactionResult::at_or_above_count(
 /// The document contains paths, categories, and redaction markers, but never
 /// repeats the original sensitive values.
 pub fn RedactionResult::audit_json(self : RedactionResult) -> String {
+  self.audit_json_internal(None)
+}
+
+///|
+/// Render a JSON audit with baseline suppression state for each finding.
+pub fn RedactionResult::audit_json_with_baseline(
+  self : RedactionResult,
+  baseline : AuditBaseline,
+) -> String {
+  self.audit_json_internal(Some(baseline))
+}
+
+///|
+fn RedactionResult::audit_json_internal(
+  self : RedactionResult,
+  baseline : AuditBaseline?,
+) -> String {
+  let suppressed_count = match baseline {
+    Some(baseline) => baseline.suppressed_count(self)
+    None => 0
+  }
   let findings = Array()
   for finding in self.findings {
+    let suppressed = match baseline {
+      Some(baseline) => baseline.is_suppressed(finding)
+      None => false
+    }
     let item = Map([])
     item.set("index", Json::number(finding.index.to_double()))
     item.set("severity", Json::string(finding.severity.to_string()))
     item.set("category", Json::string(finding.kind.to_string()))
     item.set("path", Json::string(finding.path))
     item.set("replacement", Json::string(finding.replacement))
+    item.set("suppressed", Json::boolean(suppressed))
     findings.push(Json::object(item))
   }
   let tool = Map([])
   tool.set("name", Json::string("TraceVeil"))
-  tool.set("version", Json::string("0.14.0"))
+  tool.set("version", Json::string("0.15.0"))
   let summary = Map([])
   summary.set("entries", Json::number(self.entry_count.to_double()))
   summary.set("findings", Json::number(self.redaction_count.to_double()))
@@ -310,12 +336,18 @@ pub fn RedactionResult::audit_json(self : RedactionResult) -> String {
   summary.set("high", Json::number(self.high_finding_count().to_double()))
   summary.set("medium", Json::number(self.medium_finding_count().to_double()))
   summary.set("low", Json::number(self.low_finding_count().to_double()))
+  summary.set("suppressed", Json::number(suppressed_count.to_double()))
+  summary.set(
+    "new_findings",
+    Json::number((self.redaction_count - suppressed_count).to_double()),
+  )
   let root = Map([])
   root.set("schema_version", Json::number(1.0))
   root.set("tool", Json::object(tool))
   root.set("source", Json::string(self.source_name))
   root.set("selection", Json::string(self.selection.description()))
   root.set("clean", Json::boolean(self.is_clean()))
+  root.set("baseline_applied", Json::boolean(baseline is Some(_)))
   root.set("summary", Json::object(summary))
   root.set("findings", Json::array(findings))
   Json::object(root).stringify(indent=2)
@@ -450,6 +482,27 @@ fn sarif_fingerprint(source_name : String, finding : Finding) -> String {
 ///
 /// Results contain safe HAR paths and markers, never the original values.
 pub fn RedactionResult::sarif_json(self : RedactionResult) -> String {
+  self.sarif_json_internal(None)
+}
+
+///|
+/// Render SARIF 2.1.0 with accepted suppressions for baseline findings.
+pub fn RedactionResult::sarif_json_with_baseline(
+  self : RedactionResult,
+  baseline : AuditBaseline,
+) -> String {
+  self.sarif_json_internal(Some(baseline))
+}
+
+///|
+fn RedactionResult::sarif_json_internal(
+  self : RedactionResult,
+  baseline : AuditBaseline?,
+) -> String {
+  let suppressed_count = match baseline {
+    Some(baseline) => baseline.suppressed_count(self)
+    None => 0
+  }
   let rules = Array()
   let kinds : Array[FindingKind] = [
     Authorization,
@@ -484,6 +537,10 @@ pub fn RedactionResult::sarif_json(self : RedactionResult) -> String {
   }
   let results = Array()
   for finding in self.findings {
+    let suppressed = match baseline {
+      Some(baseline) => baseline.is_suppressed(finding)
+      None => false
+    }
     let artifact = Map([])
     artifact.set("uri", Json::string(sarif_artifact_uri(self.source_name)))
     let region = Map([])
@@ -516,6 +573,7 @@ pub fn RedactionResult::sarif_json(self : RedactionResult) -> String {
     properties.set("severity", Json::string(finding.severity.to_string()))
     properties.set("harPath", Json::string(finding.path))
     properties.set("replacement", Json::string(finding.replacement))
+    properties.set("suppressed", Json::boolean(suppressed))
     let result = Map([])
     result.set("ruleId", Json::string(sarif_rule_id(finding.kind)))
     result.set(
@@ -527,6 +585,24 @@ pub fn RedactionResult::sarif_json(self : RedactionResult) -> String {
     result.set("locations", Json::array([Json::object(location)]))
     result.set("partialFingerprints", Json::object(fingerprints))
     result.set("properties", Json::object(properties))
+    match baseline {
+      Some(_) =>
+        result.set(
+          "baselineState",
+          Json::string(if suppressed { "unchanged" } else { "new" }),
+        )
+      None => ()
+    }
+    if suppressed {
+      let suppression = Map([])
+      suppression.set("kind", Json::string("external"))
+      suppression.set("status", Json::string("accepted"))
+      suppression.set(
+        "justification",
+        Json::string("Matched an accepted TraceVeil baseline fingerprint."),
+      )
+      result.set("suppressions", Json::array([Json::object(suppression)]))
+    }
     results.push(Json::object(result))
   }
   let invocation = Map([])
@@ -537,10 +613,16 @@ pub fn RedactionResult::sarif_json(self : RedactionResult) -> String {
   run_properties.set("entries", Json::number(self.entry_count.to_double()))
   run_properties.set("findings", Json::number(self.redaction_count.to_double()))
   run_properties.set("clean", Json::boolean(self.is_clean()))
+  run_properties.set("baselineApplied", Json::boolean(baseline is Some(_)))
+  run_properties.set("suppressed", Json::number(suppressed_count.to_double()))
+  run_properties.set(
+    "newFindings",
+    Json::number((self.redaction_count - suppressed_count).to_double()),
+  )
   let driver = Map([])
   driver.set("name", Json::string("TraceVeil"))
-  driver.set("version", Json::string("0.14.0"))
-  driver.set("semanticVersion", Json::string("0.14.0"))
+  driver.set("version", Json::string("0.15.0"))
+  driver.set("semanticVersion", Json::string("0.15.0"))
   driver.set(
     "informationUri",
     Json::string("https://github.com/kobe108/-traceveil"),
@@ -615,7 +697,7 @@ pub fn RedactionResult::receipt_json(
 ) -> String {
   let tool = Map([])
   tool.set("name", Json::string("TraceVeil"))
-  tool.set("version", Json::string("0.14.0"))
+  tool.set("version", Json::string("0.15.0"))
   let source = Map([])
   source.set("name", Json::string(self.source_name))
   source.set("sha256", Json::string(self.source_sha256))

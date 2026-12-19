@@ -125,6 +125,13 @@ TraceVeil does not attempt to replace those packages. Its contribution is the en
 - Summarize entry, finding, severity, verification, and digest metadata in `bundle.manifest.json`.
 - Precompute and verify the entire batch before creating output, preventing partial publication.
 
+### Baseline suppression for CI
+
+- Save reviewed findings as path, category, and safe replacement fingerprints.
+- Treat equal findings as suppressed and changed values as new findings.
+- Add SARIF suppressions and baseline state without exposing original values.
+- Apply `--strict` and `--fail-on` to new findings only.
+
 ### HAR regression comparison
 
 - Compare sanitized traces by method, host, and path.
@@ -151,6 +158,7 @@ TraceVeil does not attempt to replace those packages. Its contribution is the en
 - `traceveil demo --out-dir <dir>` reproduces every artifact and manifest digest.
 - `audit --fail-on` and native release packaging pass the one-command acceptance gate.
 - Invalid bundle input fails without creating partial output; valid bundles pass digest checks.
+- Baseline round-trips suppress exact findings and flag changed credential values.
 - A sample HAR containing at least eight categories of sensitive data can be sanitized end to end.
 - The sanitized sample contains none of the original synthetic secrets.
 - The report never repeats the original secret value.
