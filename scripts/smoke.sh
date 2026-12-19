@@ -206,7 +206,7 @@ done
 for expected in \
   '"version": "2.1.0"' \
   '"name": "TraceVeil"' \
-  '"semanticVersion": "0.15.0"' \
+  '"semanticVersion": "1.0.0"' \
   '"traceveil/v1":'
 do
   if ! grep -F "$expected" "$tmp_dir/sample.audit.sarif" >/dev/null; then
@@ -255,7 +255,7 @@ then
 fi
 
 for expected in \
-  '"version": "0.15.0"' \
+  '"version": "1.0.0"' \
   '"artifacts": 10' \
   '"findings": 12' \
   '"verified": true' \
@@ -286,7 +286,7 @@ do
 done
 
 for expected in \
-  '"version": "0.15.0"' \
+  '"version": "1.0.0"' \
   '"files": 2' \
   '"entries": 4' \
   '"findings": 20' \

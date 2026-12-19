@@ -80,11 +80,11 @@ The Release workflow builds standalone Linux and Windows archives on every `v*` 
 Local packaging uses the same scripts as CI:
 
 ```powershell
-powershell -NoProfile -ExecutionPolicy Bypass -File scripts\package-release.ps1 -Version 0.15.0
+powershell -NoProfile -ExecutionPolicy Bypass -File scripts\package-release.ps1 -Version 1.0.0
 ```
 
 ```bash
-sh scripts/package-release.sh 0.15.0 dist
+sh scripts/package-release.sh 1.0.0 dist
 ```
 
 The workflow extracts the archive in a clean directory, verifies its checksum and version, and runs `demo` from the packaged standalone binary.
@@ -341,7 +341,7 @@ The schema includes:
   "schema_version": 1,
   "tool": {
     "name": "TraceVeil",
-    "version": "0.15.0"
+    "version": "1.0.0"
   },
   "source": "trace.har",
   "selection": "all",
@@ -525,8 +525,9 @@ The current implementation includes:
 - reviewable CI baselines with safe markers and SARIF suppressions
 - automated tests covering the main redaction paths
 - a checked-in end-to-end HAR example and report
+- a final [acceptance guide](docs/ACCEPTANCE.md) and [AI usage statement](docs/AI_USAGE.md)
 
-The `0.15.0` release adds deterministic audit baselines, SARIF suppressions, changed-value detection, and baseline-aware CI gates. The next steps are tracked in [docs/PROPOSAL.md](docs/PROPOSAL.md).
+The `1.0.0` release freezes the feature scope, aligns code/package/tag versions, and adds the final acceptance and AI-use documentation. See [docs/ACCEPTANCE.md](docs/ACCEPTANCE.md) for reproducible verification evidence.
 
 ## Development
 

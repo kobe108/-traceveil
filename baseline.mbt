@@ -120,7 +120,7 @@ pub fn AuditBaseline::json(self : AuditBaseline) -> String {
   }
   let tool = Map([])
   tool.set("name", Json::string("TraceVeil"))
-  tool.set("version", Json::string("0.15.0"))
+  tool.set("version", Json::string("1.0.0"))
   let root = Map([])
   root.set("schema_version", Json::number(1.0))
   root.set("tool", Json::object(tool))

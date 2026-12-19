@@ -2,7 +2,7 @@
   "schema_version": 1,
   "tool": {
     "name": "TraceVeil",
-    "version": "0.15.0"
+    "version": "1.0.0"
   },
   "inputs": [
     {
@@ -42,42 +42,42 @@
     {
       "name": "sample.receipt.json",
       "role": "receipt",
-      "sha256": "d920796f1afceb0d3e863bbd0547e90a4b2f8ce1b40c0ef745bae3c5f2258e43"
+      "sha256": "931e05f5325cd8199780e37a6179c5c08c83d57546cc9e078b21385d43305d15"
     },
     {
       "name": "sample.audit.json",
       "role": "audit-json",
-      "sha256": "a4020e83b880e5ac806b2e158a8fd6cb4cb1929c555d2426ccf0414c9ca91e02"
+      "sha256": "c30fea359e701ce61e963dc9069969ca327371b0e79379658f19211b449f8209"
     },
     {
       "name": "sample.audit.sarif",
       "role": "audit-sarif",
-      "sha256": "1fd8612306ef7a37765bccabf8160febf8b1fa0364a165da6186f3b47093ffe1"
+      "sha256": "aee7805f427435a350cc8835a7056e93ec5c2714a4426c54d7fbf08bb2bb6e06"
     },
     {
       "name": "sample.baseline.json",
       "role": "audit-baseline",
-      "sha256": "1c0660d545d845aa7adfd6bfb7c84cf611da9ff63ee97df7602fa5bbe94e9d70"
+      "sha256": "1612cdbc28fadd68821aa907eb126bee88fe742ee4d714d16242ea540d1ef514"
     },
     {
       "name": "sample.baseline.sarif",
       "role": "baselined-audit-sarif",
-      "sha256": "c06ffd49b01748c90fd79a461d37ee28cc1734690925362cbb1d438930c32e8c"
+      "sha256": "a3f1f6287454fbe0a5a9e748d2abde3e5517af569244ddc259237633f1dba9ed"
     },
     {
       "name": "sample.verification.sarif",
       "role": "verification-sarif",
-      "sha256": "6d94b06aa54b9f8d2f3b355afe090512238b030850cc41c75ed6721255441e51"
+      "sha256": "b13d718b94d4c5b02dba698433aab88e386acb997f4b8a9891f66344798dd556"
     },
     {
       "name": "compare.report.json",
       "role": "comparison-json",
-      "sha256": "4156e41c823c9d9be6bf3fd24493aa734eaa0e4b108d7952c36a7bc741739e66"
+      "sha256": "fb9ee70147f6a990723623d4b124098287f9510488e066b167b432e86cf2f9e5"
     },
     {
       "name": "compare.report.html",
       "role": "comparison-html",
-      "sha256": "f1523af6b619b87068bf080cac2efbd93a6903a55247c35f2b8d6d883278f65e"
+      "sha256": "5cc522ad0a4eeceb57297418fb60d506067e4d96e80fd72cc6ab79f02f320159"
     }
   ]
 }

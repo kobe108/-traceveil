@@ -4,7 +4,7 @@
 | --- | --- |
 | 参赛者 | kobe108 |
 | 开源仓库 | https://github.com/kobe108/-traceveil （公开，Apache-2.0，CI 绿） |
-| 交付版本 | GitHub main / tag `v0.15.0`；模块包与 Linux/Windows 原生归档均带 SHA-256 |
+| 交付版本 | GitHub main / tag `v1.0.0`；模块包与 Linux/Windows 原生归档均带 SHA-256 |
 | 语言与依赖 | MoonBit；核心库使用官方 `moonbitlang/x` 的 crypto 与 fs；无远程服务依赖 |
 | 规模 | Native 30 项测试、demo 与 bundle 通过；10 个类别、双指纹、回执、SARIF 与基线 |
 
@@ -67,4 +67,4 @@ HAR JSON -> semantic traversal -> selection -> rule classification
 | `moon package` / `package-release` | 模块包、Linux/Windows 原生归档、独立 demo 和 SHA-256 checksum 均通过 |
 | 确定性与安全 | 同输入稳定、HMAC 换密钥不可关联；密钥不落盘；无效 bundle 不产生部分输出 |
 
-**材料**：[项目说明](https://github.com/kobe108/-traceveil/blob/main/README.md)、[整改说明](https://github.com/kobe108/-traceveil/blob/main/docs/REMEDIATION.md)、[工程方案](https://github.com/kobe108/-traceveil/blob/main/docs/PROPOSAL.md)、[脱敏回执](https://github.com/kobe108/-traceveil/blob/main/examples/sample.receipt.json)、[demo 清单](https://github.com/kobe108/-traceveil/blob/main/examples/demo.manifest.json)、[SARIF 示例](https://github.com/kobe108/-traceveil/blob/main/examples/sample.audit.sarif) 与 CI 记录。
+**材料**：[项目说明](https://github.com/kobe108/-traceveil/blob/main/README.md)、[验收映射](https://github.com/kobe108/-traceveil/blob/main/docs/ACCEPTANCE.md)、[AI 使用说明](https://github.com/kobe108/-traceveil/blob/main/docs/AI_USAGE.md)、[整改说明](https://github.com/kobe108/-traceveil/blob/main/docs/REMEDIATION.md)、[demo 清单](https://github.com/kobe108/-traceveil/blob/main/examples/demo.manifest.json)、[SARIF 示例](https://github.com/kobe108/-traceveil/blob/main/examples/sample.audit.sarif) 与 CI 记录。

@@ -6,8 +6,8 @@
       "tool": {
         "driver": {
           "name": "TraceVeil",
-          "version": "0.15.0",
-          "semanticVersion": "0.15.0",
+          "version": "1.0.0",
+          "semanticVersion": "1.0.0",
           "informationUri": "https://github.com/kobe108/-traceveil",
           "rules": [
             {

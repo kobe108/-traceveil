@@ -92,7 +92,7 @@ if ($LASTEXITCODE -ne 0) {
 }
 $baselineData = Get-Content -Raw $baselinePath | ConvertFrom-Json
 if ($baselineData.schema_version -ne 1 -or
-    $baselineData.tool.version -ne "0.15.0" -or
+    $baselineData.tool.version -ne "1.0.0" -or
     $baselineData.fingerprints.Count -ne 12) {
   throw "Audit baseline document is invalid"
 }
@@ -309,7 +309,7 @@ $sarif = Get-Content -Raw $auditSarif | ConvertFrom-Json
 if ($sarif.version -ne "2.1.0" -or
     $sarif.runs.Count -ne 1 -or
     $sarif.runs[0].tool.driver.name -ne "TraceVeil" -or
-    $sarif.runs[0].tool.driver.semanticVersion -ne "0.15.0" -or
+    $sarif.runs[0].tool.driver.semanticVersion -ne "1.0.0" -or
     $sarif.runs[0].tool.driver.rules.Count -ne 10 -or
     $sarif.runs[0].results.Count -ne 12 -or
     $sarif.runs[0].properties.clean -ne $false) {
@@ -381,7 +381,7 @@ foreach ($keyedFile in @($keyedSafe, $keyedReport, $keyedReceipt)) {
 $demoManifestPath = Join-Path $demoDir "demo.manifest.json"
 $demoManifest = Get-Content -Raw $demoManifestPath | ConvertFrom-Json
 if ($demoManifest.schema_version -ne 1 -or
-    $demoManifest.tool.version -ne "0.15.0" -or
+    $demoManifest.tool.version -ne "1.0.0" -or
     $demoManifest.inputs.Count -ne 3 -or
     $demoManifest.summary.artifacts -ne 10 -or
     $demoManifest.summary.findings -ne 12 -or
@@ -404,7 +404,7 @@ foreach ($artifact in $demoManifest.artifacts) {
 $bundleManifestPath = Join-Path $bundleOutput "bundle.manifest.json"
 $bundleManifest = Get-Content -Raw $bundleManifestPath | ConvertFrom-Json
 if ($bundleManifest.schema_version -ne 1 -or
-    $bundleManifest.tool.version -ne "0.15.0" -or
+    $bundleManifest.tool.version -ne "1.0.0" -or
     $bundleManifest.summary.files -ne 2 -or
     $bundleManifest.summary.entries -ne 4 -or
     $bundleManifest.summary.findings -ne 20 -or

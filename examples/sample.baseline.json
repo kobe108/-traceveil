@@ -2,7 +2,7 @@
   "schema_version": 1,
   "tool": {
     "name": "TraceVeil",
-    "version": "0.15.0"
+    "version": "1.0.0"
   },
   "fingerprints": [
     {

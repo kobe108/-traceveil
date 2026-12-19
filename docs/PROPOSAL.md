@@ -132,6 +132,13 @@ TraceVeil does not attempt to replace those packages. Its contribution is the en
 - Add SARIF suppressions and baseline state without exposing original values.
 - Apply `--strict` and `--fail-on` to new findings only.
 
+### Final acceptance release
+
+- Freeze feature scope and align source, package, tag, and release versions at `1.0.0`.
+- Map the implementation to every public hackathon acceptance criterion.
+- Publish explicit AI-assistance and participant-responsibility documentation.
+- Re-run local acceptance and Linux/Windows release verification from the final tag.
+
 ### HAR regression comparison
 
 - Compare sanitized traces by method, host, and path.

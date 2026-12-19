@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.0.0 - 2026-12-19
+
+- Froze the TraceVeil feature scope for final acceptance.
+- Added `docs/ACCEPTANCE.md` mapping the package to all six public hackathon criteria.
+- Added `docs/AI_USAGE.md` with transparent AI-assistance and participant-responsibility statements.
+- Added final documentation checks to module packaging acceptance.
+- Aligned source, package, tag, and release versions at `1.0.0`.
+
 ## 0.15.0 - 2026-12-19
 
 - Added deterministic audit baseline creation with `--write-baseline`.

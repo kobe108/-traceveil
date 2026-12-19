@@ -286,7 +286,7 @@ test "sarif audit output is standard secret-free and reviewable" {
   )
   assert_true(sarif.contains("\"version\": \"2.1.0\""))
   assert_true(sarif.contains("\"name\": \"TraceVeil\""))
-  assert_true(sarif.contains("\"semanticVersion\": \"0.15.0\""))
+  assert_true(sarif.contains("\"semanticVersion\": \"1.0.0\""))
   assert_true(sarif.contains("\"ruleId\": \"traceveil/authorization\""))
   assert_true(sarif.contains("\"ruleId\": \"traceveil/query-secret\""))
   assert_true(sarif.contains("\"level\": \"error\""))
